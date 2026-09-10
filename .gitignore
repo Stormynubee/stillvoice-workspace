@@ -1,0 +1,14 @@
+
+node_modules/
+out/
+dist/
+bin/
+obj/
+.dotnet/
+*.log
+.env
+.env.*
+/resources/sysbridge/
+/resources/voice/
+/resources/affect/
+/resources/attendance/*.onnx
