@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fbf2e3" />
+    <meta name="description" content="A quiet, accessible study workspace. Founded by Hansraj Tiwari." />
+    <meta name="author" content="Hansraj Tiwari" />
+    <title>StillVoice Workspace</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/phone.webmanifest" />
+    <link rel="stylesheet" href="/src/splash.css" />
+    <link rel="preload" href="/checkin-paper-art.png" as="image" />
+    <link rel="preload" href="/paper-app-icons.png" as="image" />
+  </head>
+  <body>
+    <div id="root" inert></div>
+    <section class="startup boot-loading" id="startup" aria-label="StillVoice is starting">
+      <div class="boot-prelude" id="boot-prelude" aria-label="StillVoice is starting">
+        <div class="boot-prelude-center">
+          <img class="boot-emblem" src="/boot-enso.png" alt="" width="176" height="176">
+          <p class="boot-wordmark">StillVoice</p>
+          <div class="boot-breath-cue" aria-hidden="true">
+            <span data-boot-label>Breathe in</span>
+            <span data-boot-label>Breathe out</span>
+          </div>
+          <button type="button" id="boot-reveal" data-boot-label>Continue to check-in</button>
+        </div>
+        <footer class="boot-prelude-footer">
+          <p class="boot-prelude-status" data-boot-label role="status">Starting workspace…</p>
+          <p class="boot-byline">Founded by <strong>Hansraj Tiwari</strong></p>
+          <p class="boot-version" data-app-version></p>
+        </footer>
+      </div>
+      <header class="startup-header">
+        <div class="startup-title"><img src="/boot-enso.png" alt="" width="46" height="46" /> StillVoice</div>
+        <button id="skip-motion" type="button">Pause animation</button>
+      </header>
+      <div class="startup-content">
+        <div class="startup-visual" aria-hidden="true">
+          <div class="mood-illustration">
+            <div class="mood-art" data-art="focused"></div>
+            <div class="mood-art" data-art="overwhelmed"></div>
+            <div class="mood-art" data-art="tired"></div>
+            <div class="mood-art" data-art="steady"></div>
+          </div>
+          <p class="breath-note">At your own pace</p>
+        </div>
+        <form class="startup-checkin" id="startup-checkin" autocomplete="off">
+          <h1 id="startup-heading">How are you feeling?</h1>
+          <p class="startup-intro">Choose what feels closest. StillVoice will adjust this session.</p>
+          <fieldset class="startup-moods">
+            <legend class="startup-sr">Choose how you feel</legend>
+            <label class="startup-mood" data-mood="focused">
+              <input type="radio" name="mood" value="focused" aria-labelledby="mood-focused" aria-describedby="mood-focused-detail">
+              <span class="mood-content">
+                <span class="mood-icon" aria-hidden="true"></span>
+                <span class="mood-text"><strong id="mood-focused">Focused</strong><small id="mood-focused-detail">Make room for one task</small></span>
+              </span>
+            </label>
+            <label class="startup-mood" data-mood="overwhelmed">
+              <input type="radio" name="mood" value="overwhelmed" aria-labelledby="mood-overwhelmed" aria-describedby="mood-overwhelmed-detail">
+              <span class="mood-content">
+                <span class="mood-icon" aria-hidden="true"></span>
+                <span class="mood-text"><strong id="mood-overwhelmed">Overwhelmed</strong><small id="mood-overwhelmed-detail">Give yourself a quieter start</small></span>
+              </span>
+            </label>
+            <label class="startup-mood" data-mood="tired">
+              <input type="radio" name="mood" value="tired" aria-labelledby="mood-tired" aria-describedby="mood-tired-detail">
+              <span class="mood-content">
+                <span class="mood-icon" aria-hidden="true"></span>
+                <span class="mood-text"><strong id="mood-tired">Tired</strong><small id="mood-tired-detail">Larger text, less motion</small></span>
+              </span>
+            </label>
+            <label class="startup-mood" data-mood="steady">
+              <input type="radio" name="mood" value="steady" aria-labelledby="mood-steady" aria-describedby="mood-steady-detail">
+              <span class="mood-content">
+                <span class="mood-icon" aria-hidden="true"></span>
+                <span class="mood-text"><strong id="mood-steady">Steady</strong><small id="mood-steady-detail">Open your usual workspace</small></span>
+              </span>
+            </label>
+          </fieldset>
+          <div class="startup-actions">
+            <button id="boot-continue" type="submit" disabled>Enter workspace</button>
+            <button id="boot-skip" type="button" disabled>Skip check-in</button>
+          </div>
+          <div class="startup-feedback">
+            <span id="boot-status" role="status">Loading workspace…</span>
+            <button id="boot-retry" type="button" hidden>Retry</button>
+          </div>
+        </form>
+      </div>
+      <footer class="startup-foot">
+        <p class="startup-credit">Founded by <strong>Hansraj Tiwari</strong></p>
+        <p class="boot-version" data-app-version></p>
+      </footer>
+    </section>
+    <script type="module" src="/src/bootstrap.js"></script>
+  </body>
+</html>
