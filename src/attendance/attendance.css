@@ -1,0 +1,19 @@
+.attendance-register { display: grid; gap: 16px; }
+.attendance-register h2 { margin: 0; font-size: 1rem; }
+.attendance-preview { width: min(100%, 320px); border-radius: 12px; background: #17241f; }
+.attendance-preview:not([srcObject]) { display: none; }
+.attendance-kiosk { min-height: 100vh; display: grid; align-content: center; justify-items: start; gap: 18px; padding: 32px; background: #f7f1e6; color: #1d2b26; }
+.attendance-kiosk h1 { margin: 0; font-size: clamp(2.4rem, 6vw, 4.5rem); }
+.attendance-kiosk p { max-width: 38rem; font-size: 1.2rem; }
+.attendance-kicker { letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+.attendance-kiosk form { display: grid; gap: 14px; width: min(100%, 460px); }
+.attendance-kiosk label { display: grid; gap: 8px; font-size: 1.15rem; font-weight: 700; }
+.attendance-kiosk input, .attendance-kiosk button { min-height: 64px; font-size: 1.3rem; }
+.attendance-kiosk video { width: min(100%, 520px); border-radius: 18px; background: #17241f; }
+.attendance-kiosk [role="status"] { font-size: 1.5rem; font-weight: 720; }
+.recall-stage { position: relative; width: min(100%, 640px); overflow: hidden; border-radius: 18px; }
+.recall-stage:not(.is-live) { display: none; }
+.recall-stage video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #17241f; }
+.face-guide { position: absolute; left: 50%; top: 42%; width: 38%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border: 3px solid rgb(247 244 239 / 80%); border-radius: 50%; box-shadow: 0 0 0 999px rgb(23 36 31 / 28%); pointer-events: none; }
+.recall-tag { position: absolute; left: 16px; right: 16px; bottom: 16px; margin: 0; padding: 12px 16px; border-radius: 14px; background: rgb(23 36 31 / 88%); color: #f7f4ef; font-size: clamp(1.35rem, 2.4vw, 1.8rem); font-weight: 720; pointer-events: none; }
+.recall-tag.is-named { background: #24584a; }
