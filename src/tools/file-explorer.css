@@ -1,0 +1,65 @@
+.desktop .window-files { width: min(100%, 1080px); }
+.desktop .window-files.maximized { width: 100%; }
+.file-explorer { container-type: inline-size; }
+.explorer-header, .explorer-toolbar, .explorer-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  min-width: 0;
+}
+.explorer-header { justify-content: space-between; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
+.explorer-layout { display: grid; grid-template-columns: minmax(150px, 0.26fr) minmax(0, 1fr); gap: clamp(12px, 3cqi, 30px); }
+.explorer-sidebar { display: grid; align-content: start; gap: 4px; border-inline-end: 1px solid var(--line); padding-inline-end: 10px; }
+.explorer-sidebar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 8px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+}
+.explorer-sidebar button:is(:hover, [aria-current]) { background: var(--paper-wash); border-color: var(--line); }
+.explorer-sidebar button svg, .explorer-file-name svg, .explorer-breadcrumbs svg { flex: none; color: var(--forest); }
+.explorer-sidebar .explorer-browse { margin-top: 11px; border-top: 1px solid var(--line); }
+.explorer-content { min-width: 0; display: grid; gap: 14px; align-content: start; }
+.explorer-breadcrumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 0; margin: 0; }
+.explorer-breadcrumbs li { display: flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.explorer-breadcrumbs button { min-height: 40px; border: 0; border-radius: 5px; background: transparent; padding: 5px; }
+.explorer-breadcrumbs button:hover { background: var(--paper-wash); }
+.explorer-breadcrumbs [aria-current] { font: 500 1.16rem var(--paper-display); }
+.explorer-toolbar .tool-search { flex: 1 1 155px; }
+.explorer-sort { display: flex; gap: 7px; align-items: center; }
+.explorer-sort select { min-width: 95px; }
+.explorer-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr)); gap: 8px; }
+.explorer-folders:empty { display: none; }
+.explorer-folders .button { justify-content: start; min-height: 58px; min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.explorer-group { display: grid; gap: 6px; min-width: 0; }
+.explorer-group h3 { padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.explorer-row { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 60%, transparent); min-width: 0; }
+.explorer-row-main { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(78px, auto) auto; align-items: center; gap: 8px; padding: 8px 4px; }
+.explorer-file-name { min-width: 0; display: flex; gap: 9px; align-items: center; overflow-wrap: anywhere; }
+.explorer-file-name small { display: block; margin-top: 3px; }
+.explorer-date { color: var(--subtle); font-size: .79rem; }
+.explorer-row-actions { gap: 5px; }
+.file-explorer .explorer-row-actions .button { min-height: 42px; padding: 6px 9px; }
+.file-explorer .explorer-icon-button { min-width: 42px; }
+.explorer-edit { background: var(--surface-subtle); border-radius: 8px; padding: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin: 4px 0 8px; }
+.explorer-edit > label, .explorer-edit > .explorer-field { flex: 1 1 155px; display: grid; gap: 5px; min-width: 0; }
+.explorer-edit p { flex: 1 1 100%; overflow-wrap: anywhere; }
+.file-explorer .tool-status:empty { display: none; }
+
+@container (max-width: 760px) {
+  .explorer-row-main { grid-template-columns: minmax(0, 1fr) auto; }
+  .explorer-row-actions { grid-column: 1 / -1; }
+}
+@container (max-width: 560px) {
+  .explorer-layout { grid-template-columns: minmax(0, 1fr); }
+  .explorer-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 0; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+  .explorer-sidebar .explorer-browse { margin-top: 0; border-top-color: transparent; }
+}
