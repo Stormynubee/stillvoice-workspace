@@ -1,0 +1,53 @@
+.terminal-page {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.terminal-heading,
+.terminal-strip,
+.terminal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.terminal-heading,
+.terminal-strip { justify-content: space-between; }
+.terminal-heading h1 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.terminal-directory { margin: 6px 0 0; overflow-wrap: anywhere; }
+.terminal-check, .terminal-select { display: inline-flex; align-items: center; gap: 7px; }
+
+.terminal-surface {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #524a3c;
+  border-radius: 11px;
+  background: #292721;
+  color: #f9f0df;
+}
+
+.terminal-strip {
+  min-height: 38px;
+  padding: 5px 12px;
+  border-bottom: 1px solid #574f42;
+  background: #393329;
+  color: #f4e8d3;
+  font-size: .88rem;
+}
+.terminal-strip p { margin: 0; }
+.terminal-strip kbd { color: inherit; }
+.terminal-viewport { height: clamp(245px, 44vh, 520px); padding: 8px 10px; }
+.terminal-viewport .xterm { height: 100%; }
+.terminal-viewport .xterm:focus-within { outline: 1px solid #a8d6a8; outline-offset: 3px; }
+
+.terminal-draft, .terminal-transcript, .terminal-draft label { display: grid; gap: 8px; }
+.terminal-draft h2 { margin: 0; font-size: 1rem; }
+.terminal-draft p { margin: 0; }
+.terminal-draft textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  font-family: "Cascadia Mono", Consolas, Menlo, monospace;
+}
