@@ -1,0 +1,40 @@
+{
+  "files": {
+    "me-rppg/model.onnx": {
+      "pack": "rppg",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/KegangWangCCNU/ME-rPPG/main/model.onnx",
+      "sha256": "9e0277fa4c0fb486c52818775fc83450901fc4d76e0ff98da64124443211e093"
+    },
+    "me-rppg/state.json": {
+      "pack": "rppg",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/KegangWangCCNU/ME-rPPG/main/state.json",
+      "sha256": "dfdc891f5485e497a0f6cfb5e68ae41e061f0588a83802bebe71a037c4ceb59c"
+    },
+    "emotieff/enet_b0_8_va_mtl.onnx": {
+      "pack": "fer",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/sb-ai-lab/EmotiEffLib/main/models/affectnet_emotions/onnx/enet_b0_8_va_mtl.onnx",
+      "sha256": "c43e056ad388d4a8dc911832b8291435b2af537f967e5870ebd731574ec7e812"
+    },
+    "sensevoice/model.int8.onnx": {
+      "pack": "voice",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx",
+      "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+    },
+    "sensevoice/tokens.txt": {
+      "pack": "voice",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt",
+      "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+    },
+    "vad/silero_vad.onnx": {
+      "pack": "vad",
+      "license": "MIT",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+      "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    }
+  }
+}
