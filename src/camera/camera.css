@@ -1,0 +1,278 @@
+.workspace-camera {
+  display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
+  gap: 23px;
+  padding: clamp(14px, 2.4vw, 24px);
+}
+
+.camera-preview {
+  position: relative;
+  block-size: clamp(245px, 46vh, 480px);
+  overflow: hidden;
+  border: 1px solid var(--line, #e4e1da);
+  border-radius: 16px;
+  background: #1e272a;
+  color: #e9efea;
+}
+
+.camera-preview video,
+.camera-preview canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.camera-preview video {
+  object-fit: contain;
+}
+
+.camera-preview .camera-mirror {
+  transform: scaleX(-1);
+}
+
+.camera-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  color: #c6ceca;
+  pointer-events: none;
+}
+
+.camera-preview-status {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 99px;
+  background: rgba(11, 24, 22, 0.85);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 650;
+  pointer-events: none;
+}
+
+.camera-status-dot {
+  width: 8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #aeb8b2;
+}
+
+.camera-status-live {
+  background: #96dfaa;
+}
+
+.camera-settings {
+  display: grid;
+  gap: 18px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line, #deded6);
+  border-radius: 16px;
+  background: var(--surface, #fffefa);
+}
+
+.camera-setting-row,
+.camera-setting-actions,
+.camera-buttons,
+.camera-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.camera-setting-row,
+.camera-error {
+  justify-content: space-between;
+}
+
+.camera-setting-row h2,
+.gesture-keyboard-heading h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.camera-settings p,
+.gesture-keyboard-heading p,
+.camera-empty p {
+  margin: 0;
+}
+
+.camera-settings p,
+.gesture-keyboard-heading p {
+  color: var(--muted, #5d6965);
+  font-size: 0.85rem;
+}
+
+.camera-field {
+  display: grid;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.camera-field select {
+  width: min(100%, 320px);
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line, #d5d9d4);
+  border-radius: 9px;
+  background: var(--surface, #fffefa);
+  color: inherit;
+  font: inherit;
+}
+
+.camera-control,
+.gesture-key {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #d5d9d4);
+  border-radius: 9px;
+  background: var(--surface, #fffefa);
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.camera-control:hover,
+.gesture-key:hover,
+.camera-control[aria-pressed="true"],
+.gesture-key[aria-pressed="true"] {
+  border-color: #6a8d79;
+  background: #edf3ec;
+  color: #234934;
+}
+
+.camera-control:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.camera-control:focus-visible,
+.gesture-key:focus-visible,
+.camera-field select:focus-visible {
+  outline: 2px solid #4c7860;
+  outline-offset: 2px;
+}
+
+.camera-primary,
+.camera-primary:hover {
+  border-color: #254535;
+  background: #254535;
+  color: #fffefa;
+}
+
+.camera-error {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #fbefeb;
+  color: #773827;
+  font-size: 0.86rem;
+}
+
+.gesture-cursor {
+  --gesture-progress: 0deg;
+  position: fixed;
+  z-index: 10000;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #102f25;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(#4ffd90 var(--gesture-progress), rgba(237, 247, 239, 0.5) 0deg);
+  box-shadow: 0 0 0 1px #fcfcfa, 0 1px 4px #102f2566;
+  pointer-events: none;
+}
+
+.gesture-cursor::after {
+  position: absolute;
+  inset: 8px;
+  border: 1px solid #f8fbf7;
+  border-radius: 50%;
+  background: #194435;
+  content: "";
+}
+
+.gesture-cursor:not(.gesture-cursor-armed) {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.gesture-cursor[hidden] {
+  display: none;
+}
+
+.gesture-keyboard {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line, #deded6);
+  border-radius: 13px;
+  background: var(--surface, #fffefa);
+}
+
+.gesture-keyboard-rows,
+.gesture-key-row {
+  display: flex;
+  gap: 5px;
+}
+
+.gesture-keyboard-rows {
+  flex-direction: column;
+}
+
+.gesture-key-row {
+  justify-content: center;
+}
+
+.gesture-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.gesture-key {
+  min-width: 0;
+  flex: 0 1 52px;
+  padding-inline: 3px;
+  font-size: 1rem;
+}
+
+.gesture-groups .gesture-key {
+  min-height: 52px;
+  font-size: clamp(0.84rem, 2vw, 1rem);
+}
+
+.gesture-key-actions .gesture-key {
+  flex-basis: 76px;
+  font-size: 0.83rem;
+}
+
+.gesture-key-actions .gesture-key-space {
+  flex-basis: 152px;
+}
+
+@media (max-width: 420px) {
+  .camera-preview {
+    block-size: clamp(180px, 32vh, 245px);
+  }
+
+  .gesture-keyboard {
+    padding: 10px;
+  }
+}

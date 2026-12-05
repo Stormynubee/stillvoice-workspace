@@ -1,0 +1,52 @@
+.studio-content { display: grid; align-content: start; gap: 15px; padding: clamp(17px, 3vw, 32px); }
+.studio-hero { display: grid; justify-items: start; gap: 7px; padding: clamp(15px, 3vw, 27px); border: 1px solid var(--line); border-radius: 13px;
+  background: radial-gradient(ellipse at 95% 3%, color-mix(in srgb, var(--forest) 17%, transparent), transparent 62%), var(--surface); }
+.studio-hero > svg, .studio-reference > svg { color: var(--forest); }
+.studio-hero h1 { font-family: Georgia, serif; font-weight: 500; letter-spacing: -.025em; }
+.studio-hero p, .studio-section p { color: var(--subtle); line-height: 1.56; }
+.studio-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.studio-card, .studio-section { display: grid; justify-items: start; gap: 8px; margin: 0; padding: clamp(12px, 2vw, 19px);
+  border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--ink); text-align: start; }
+.studio-card strong { font-size: 1.09rem; }
+.studio-card small { line-height: 1.35; }
+.studio-card > span { display: flex; align-items: center; gap: 5px; font-size: .88rem; color: var(--forest); }
+.studio-card[data-tone="overwhelmed"] { --tone: #d9eaeb; }.studio-card[data-tone="focused"] { --tone: #e4ecd9; }
+.studio-card[data-tone="tired"] { --tone: #eee2ed; }.studio-card[data-tone="steady"] { --tone: #f2ebdc; }
+.studio-card:hover, .studio-card[aria-pressed="true"] { background: var(--tone); border-color: var(--forest); }
+.studio-section progress { width: min(100%, 280px); accent-color: var(--forest); }
+.studio-section .shell-field { width: min(100%, 470px); padding: 0; }
+.studio-directions { display: flex; flex-wrap: wrap; gap: 5px; }
+.studio-directions > span { display: flex; gap: 4px; align-items: center; padding: 4px 7px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+.studio-directions > span.detected { background: #dcead5; border-color: var(--forest); }
+.studio-list { display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: 15px; row-gap: 7px; }
+.studio-list > div { display: contents; }
+.studio-list dd { margin: 0; overflow-wrap: anywhere; }
+.studio-list dt { color: var(--subtle); }
+.studio-list kbd { border: 1px solid var(--line); padding: 2px 4px; border-radius: 4px; white-space: nowrap; }
+.studio-content > .button { justify-self: start; }
+.studio-links { display: flex; flex-wrap: wrap; gap: 5px; }
+.window-browser { width: min(100%, 1050px); }
+.window-browser:has(.browsing) { height: min(100%, 850px); }
+.studio-browser { display: flex; flex-direction: column; flex: 1; padding: 11px; }
+.browser-toolbar, .browser-toolbar form, .browser-buttons, .browser-toolbar label { display: flex; align-items: center; gap: 6px; }
+.browser-toolbar form, .browser-toolbar label, .browser-toolbar input { flex: 1; min-width: 0; }
+.browser-toolbar label { padding-left: 5px; }
+.browser-toolbar input { min-height: 44px; }
+.browser-toolbar .icon-button { min-width: 39px; }
+.browser-surface { flex: 1; min-height: 130px; margin-top: 7px; background: var(--surface); border-radius: 8px; }
+.browser-status { font-size: .89rem; color: var(--subtle); padding: 6px; }
+.focus-ribbon { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px clamp(10px, 3vw, 34px);
+  background: var(--paper); border-bottom: 1px solid var(--line); }
+.focus-ribbon span { display: flex; gap: 8px; align-items: center; }
+.focus-ribbon .button { min-height: 38px; }
+.direction-pad { position: fixed; z-index: 28; top: 14px; right: 14px; max-width: calc(100vw - 28px); display: grid; gap: 6px;
+  border: 1px solid var(--line); background: var(--paper); border-radius: 10px; padding: 9px; box-shadow: 0 8px 22px #21332520; }
+.desktop:has(.focus-ribbon) .direction-pad { top: 55px; }
+.direction-pad small { display: block; }
+.direction-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.direction-actions .button { min-width: 37px; min-height: 37px; padding: 3px 6px; }
+@media (max-width: 510px) {
+  .studio-grid { grid-template-columns: minmax(0,1fr); }
+  .studio-list { column-gap: 8px; }
+  .browser-toolbar { flex-wrap: wrap; }
+}

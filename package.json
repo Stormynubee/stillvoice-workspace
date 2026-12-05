@@ -1,0 +1,35 @@
+{
+  "name": "stillvoice-workspace",
+  "productName": "StillVoice Workspace",
+  "version": "0.6.0",
+  "type": "module",
+  "private": true,
+  "description": "An accessible study desktop with touchless controls and StillVoice breaks.",
+  "author": "StillVoice Workspace",
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 3000 --strictPort",
+    "build": "vite build",
+    "serve": "node server/index.mjs",
+    "start": "npm run build && electron .",
+    "make": "npm run build && electron-forge make",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node tests/workspace.e2e.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.32",
+    "lucide-react": "^0.468.0",
+    "pdfjs-dist": "^6.5.438",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.8.1",
+    "@electron-forge/maker-squirrel": "^7.8.1",
+    "@vitejs/plugin-react": "^5.1.1",
+    "electron": "^45.6.1",
+    "playwright": "^1.56.1",
+    "vite": "^7.2.2"
+  }
+}

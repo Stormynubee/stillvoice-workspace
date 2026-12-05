@@ -1,0 +1,25 @@
+.accessible-typing { align-content: start; }
+.typing-settings, .switch-settings { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.typing-settings label, .switch-settings label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .9rem; color: var(--subtle); }
+.typing-settings select, .switch-settings select { min-height: 42px; }
+.typing-predictions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); gap: 6px; }
+.typing-predictions button { font-weight: 700; background: color-mix(in srgb, var(--forest) 10%, var(--surface)); min-height: 49px; }
+.quick-phrases > button { padding: 7px; }
+.full-keyboard { display: grid; gap: 5px; }
+.full-key-row { display: flex; justify-content: center; gap: 4px; }
+.full-key-row .gesture-key { min-height: 48px; flex: 1 1 46px; }
+.switch-board { display: grid; gap: 8px; padding: 8px; border-radius: 9px; }
+.switch-board:focus { outline-offset: -2px; }
+.switch-settings { justify-content: start; }
+.switch-select { min-width: 120px; }
+.switch-grid button[aria-current="true"] { border-color: #1a3f54; outline: 3px solid #1a3f54; outline-offset: -3px; color: #0d2f3d; background: #d6eff8; font-weight: 700; }
+.switch-grid button { overflow-wrap: anywhere; }
+.typing-practice { display: grid; gap: 10px; }
+.typing-practice .practice-phrase { padding: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; font-size: 1.25rem; }
+.typing-practice textarea { width: 100%; min-height: 75px; }
+.typing-practice .practice-result { display: flex; flex-wrap: wrap; gap: 14px; font-variant-numeric: tabular-nums; }
+.typing-practice .practice-result p { display: grid; }
+@media (max-width: 440px) {
+  .typing-settings { align-items: start; }
+  .full-key-row .gesture-key { padding-inline: 0; }
+}

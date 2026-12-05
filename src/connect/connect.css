@@ -1,0 +1,242 @@
+.sv-connect,
+.sv-phone {
+  --sv-connect-accent: #bfe6dd;
+  --sv-connect-ink: #edf5f1;
+  --sv-connect-muted: #aec0b9;
+  --sv-connect-line: #415950;
+  --sv-connect-surface: #142823;
+  color: var(--sv-connect-ink);
+}
+
+.sv-connect {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 18px;
+  padding: clamp(16px, 4vw, 30px);
+  min-width: 0;
+  color: var(--text, var(--sv-connect-ink));
+}
+
+.sv-connect-header,
+.sv-phone-header,
+.sv-invitation-details,
+.sv-phone-form {
+  display: grid;
+  gap: 10px;
+}
+
+.sv-connect h2,
+.sv-phone h1,
+.sv-connect p,
+.sv-phone p {
+  margin: 0;
+}
+
+.sv-connect h2 {
+  font-size: clamp(1.45rem, 4vw, 2.15rem);
+  line-height: 1.1;
+}
+
+.sv-connect-header p,
+.sv-phone-header p,
+.sv-connect-hint,
+.sv-invitation p {
+  color: var(--muted, var(--sv-connect-muted));
+  line-height: 1.45;
+}
+
+.sv-connect-status,
+.sv-phone-header p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent, var(--sv-connect-accent));
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sv-connect-status span {
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  background: currentColor;
+  box-shadow: 0 0 14px currentColor;
+}
+
+.sv-connect-primary,
+.sv-connect-secondary,
+.sv-input-label input,
+.sv-input-label select,
+.sv-input-label textarea {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--sv-connect-line);
+  font: inherit;
+}
+
+.sv-connect-primary,
+.sv-connect-secondary {
+  padding: 9px 15px;
+  cursor: pointer;
+  font-weight: 630;
+  width: fit-content;
+}
+
+.sv-connect-primary {
+  border-color: transparent;
+  background: var(--accent, var(--sv-connect-accent));
+  color: #11251f;
+}
+
+.sv-connect-secondary {
+  background: var(--sv-connect-surface);
+  color: var(--sv-connect-ink);
+}
+
+.sv-connect-primary:disabled,
+.sv-connect-secondary:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.sv-connect-primary:focus-visible,
+.sv-connect-secondary:focus-visible,
+.sv-input-label :is(input, select, textarea):focus-visible {
+  outline: 2px solid #f8d899;
+  outline-offset: 3px;
+}
+
+.sv-invitation {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sv-qr {
+  width: min(150px, 45vw);
+  height: auto;
+  border-radius: 10px;
+  image-rendering: pixelated;
+}
+
+.sv-invitation-details {
+  flex: 1 1 200px;
+  align-items: start;
+  min-width: 0;
+}
+
+.sv-pair-code {
+  font-size: clamp(1.65rem, 8vw, 2.4rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+}
+
+.sv-address {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.sv-connect-card,
+.sv-phone-now {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--sv-connect-line);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sv-connect-surface);
+  color: var(--sv-connect-ink);
+}
+
+.sv-connect-network {
+  max-width: 520px;
+  line-height: 1.45;
+}
+
+.sv-connect-hint,
+.sv-connect-error {
+  font-size: 0.9rem;
+}
+
+.sv-connect-error {
+  color: #ffd1bb;
+}
+
+.sv-phone {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100svh;
+  padding: clamp(18px, 5vw, 42px) 16px;
+  background: radial-gradient(ellipse at top left, #2c5044, #142622 52%, #101a17 100%);
+  color-scheme: dark;
+}
+
+.sv-phone-panel {
+  width: min(100%, 480px);
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  border: 1px solid var(--sv-connect-line);
+  border-radius: 18px;
+  padding: clamp(16px, 5vw, 30px);
+  background: #14241fe8;
+  box-shadow: 0 24px 70px #0005;
+}
+
+.sv-phone h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(2.25rem, 8vw, 3.75rem);
+  font-weight: normal;
+  letter-spacing: -0.045em;
+}
+
+.sv-input-label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  color: var(--sv-connect-ink);
+  font-weight: 600;
+}
+
+.sv-input-label input,
+.sv-input-label select,
+.sv-input-label textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  background: #101d19;
+  color: var(--sv-connect-ink);
+}
+
+.sv-input-label textarea {
+  resize: vertical;
+}
+
+.sv-phone-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.sv-app-label {
+  text-transform: capitalize;
+}
+
+.sv-phone-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sv-phone-actions .sv-connect-secondary {
+  width: 100%;
+}

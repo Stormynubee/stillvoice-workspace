@@ -1,0 +1,72 @@
+.start-power { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.start-power button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0; border-radius: 7px; background: transparent; text-align: center; font-size: .9rem; }
+.start-power button:hover { background: color-mix(in srgb, var(--forest) 12%, var(--surface)); }
+.start-power svg { flex: none; }
+.desk-area:focus:not(:focus-visible), .taskbar:focus:not(:focus-visible) { outline: 0; }
+.desk-area:focus-visible, .taskbar:focus-visible { outline-offset: -3px; }
+
+.context-dismiss { position: fixed; inset: 0; z-index: 2840; }
+.desktop-context-menu {
+  position: fixed; z-index: 2850; display: grid; gap: 3px; width: min(240px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px); overflow: auto; padding: 6px; border: 1px solid var(--line);
+  border-radius: 11px; background: var(--surface); box-shadow: 0 13px 36px #18252038;
+}
+.desktop-context-menu button { display: flex; gap: 9px; align-items: center; width: 100%; text-align: start; padding: 8px 10px; min-height: 42px; border: 0; border-radius: 6px; background: transparent; }
+.desktop-context-menu button:hover, .desktop-context-menu button:focus-visible {
+  background: color-mix(in srgb, var(--forest) 13%, var(--surface));
+}
+.desktop-context-menu button:focus-visible { outline-offset: -2px; }
+.desktop-context-menu svg { flex: none; color: var(--forest); }
+
+.power-screen {
+  position: fixed; z-index: 4000; inset: 0; display: grid; align-content: center; justify-items: center; gap: 13px;
+  color: #ecf1ea; background: #000; outline: none; text-align: center; animation: power-cover 240ms ease-out both;
+}
+.power-shutdown { color-scheme: dark; }
+.power-sleep { background: radial-gradient(ellipse at 46% 45%, #213832, #101c19 71%); }
+.power-sleep time { font: clamp(2.5rem, 10vw, 5rem)/1.02 Georgia, serif; font-variant-numeric: tabular-nums; }
+.power-sleep button { min-height: 44px; color: #eef2e9; background: transparent; border: 1px solid #849891; border-radius: 8px; padding: 7px 15px; }
+.power-sleep button:hover { background: #eef2e91a; }
+.power-restart, .power-refresh { background: radial-gradient(ellipse at 50% 47%, #14291f, #030908 73%); }
+.power-progress { width: 82px; height: 3px; border-radius: 6px; background: #b6c6ac6e; overflow: hidden; }
+.power-progress::before { content: ''; display: block; width: 100%; height: 100%; border-radius: inherit; background: #f2e8b8; transform-origin: left center; animation: power-progress 620ms linear both; }
+@keyframes power-cover { from { opacity: .22; } to { opacity: 1; } }
+@keyframes power-progress { from { transform: scaleX(.1); } to { transform: scaleX(1); } }
+.reduce-motion + .power-screen, .reduce-motion + .power-screen .power-progress::before { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .power-screen, .power-screen .power-progress::before { animation: none; }
+}
+
+[data-wallpaper="dawn"] { --wallpaper-paint: radial-gradient(ellipse at 29% 23%, #ffead0, transparent 45%), linear-gradient(156deg, #b17a72 0%, #e2b196 39%, #deccb2 73%, #a2929c 100%); }
+[data-wallpaper="mist"] { --wallpaper-paint: radial-gradient(ellipse at 67% 23%, #edf1d6, transparent 52%), linear-gradient(156deg, #4b6b5e, #a8bca0 44%, #768e87 78%, #395d53); }
+[data-wallpaper="tide"] { --wallpaper-paint: radial-gradient(ellipse at 22% 19%, #d7f4ee, transparent 49%), linear-gradient(132deg, #80b0ba, #639aa9 48%, #55758e 78%, #314967); }
+[data-wallpaper="dusk"] { --wallpaper-paint: radial-gradient(ellipse at 69% 18%, #efc4b9, transparent 53%), linear-gradient(146deg, #b584a1, #75688f 51%, #525773 77%, #3c4860); }
+[data-wallpaper="paper"] { --wallpaper-paint: radial-gradient(ellipse at 54% 24%, #fff8e8, transparent 52%), linear-gradient(138deg, #eddfc9, #dcd1bd 47%, #c3bba9); }
+[data-wallpaper="lake"] { --wallpaper-paint: url('/landscape.png'); }
+[data-wallpaper="monsoon"] { --wallpaper-paint: url('/wallpapers/monsoon-hills.png'); }
+[data-wallpaper="chandipur"] { --wallpaper-paint: url('/wallpapers/chandipur-dawn.png'); }
+[data-wallpaper="desert"] { --wallpaper-paint: url('/wallpapers/indigo-dunes.png'); }
+[data-wallpaper="custom"] { --wallpaper-paint: var(--wallpaper-image); }
+
+.desktop:not(.quiet)[data-wallpaper]:not([data-wallpaper="lake"]) { background-color: #d9e1d8; background-image: var(--wallpaper-paint); background-position: center; }
+.desktop:not(.quiet)[data-wallpaper-fit="fit"] { background-size: contain; }
+.desktop:not(.quiet)[data-wallpaper-fit="center"] { background-size: auto; background-position: center; }
+.desktop[data-accent="forest"] { --forest: #24584a; --accent: #24584a; }
+.desktop[data-accent="ocean"] { --forest: #265a77; --accent: #265a77; }
+.desktop[data-accent="plum"] { --forest: #734669; --accent: #734669; }
+.desktop[data-accent="earth"] { --forest: #814b35; --accent: #814b35; }
+.desktop.compact-bar { --bar: 55px; }
+.desktop.compact-bar .taskbar button { min-height: 48px; }
+.desktop.icon-pins .taskbar .pin > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.personalization-page { scroll-margin-top: 12px; }
+.wallpaper-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 510px) { .wallpaper-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.workspace-version { color: var(--subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wallpaper-choice { display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 9px; padding: 5px; min-width: 0; overflow-wrap: anywhere; background: var(--surface); text-align: start; }
+.wallpaper-choice > span:last-child { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 28px; padding: 0 4px 4px; font-size: .89rem; }
+.wallpaper-choice svg { flex: none; }
+.wallpaper-choice[aria-pressed="true"] { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
+.wallpaper-preview { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 5px; background: var(--wallpaper-paint) center / cover; }
+.wallpaper-upload { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.wallpaper-upload p { color: var(--subtle); }
