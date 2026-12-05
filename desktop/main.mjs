@@ -12,6 +12,7 @@ import { createSpeechService } from './speech.mjs';
 import { completeSquirrelEvent, squirrelShortcutOption } from './windows-install.mjs';
 import { demoAccountSid, launchMode } from './launch-mode.mjs';
 import { createOverlay, showOverlaySplash } from './overlay-windows.mjs';
+import { resolveSysBridge } from './sysbridge.mjs';
 
 const DEFAULT_PORT = 42913;
 const policy = [
@@ -190,8 +191,10 @@ async function openWorkspaceWindow() {
     appWindow = undefined;
   });
   if (overlayRequested) {
-    const executable = app.isPackaged ? join(process.resourcesPath, 'sysbridge', 'SysBridge.exe') :
-      process.env.STILLVOICE_SYSBRIDGE ?? join(app.getAppPath(), 'resources', 'sysbridge', 'SysBridge.exe');
+    const executable = resolveSysBridge({
+      packaged: app.isPackaged, resourcesPath: process.resourcesPath,
+      appPath: app.getAppPath(), devOverride: process.env.STILLVOICE_SYSBRIDGE,
+    });
     overlay = createOverlay({
       workspace: appWindow, origin, preload, executable, sid: demoAccountSid(process.argv.slice(1)),
       onFallback: () => {

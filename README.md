@@ -32,9 +32,54 @@ npm run build
 npm run serve -- --host 127.0.0.1 --port 3000
 ```
 
-For a Windows app window, run `npm start`. To create the Windows x64 installer, run `npm run make`. To run the browser checks, use `npm run test:e2e`, `node tests/tools.e2e.mjs`, `node tests/camera.e2e.mjs` and `node tests/pairing-ui.mjs` with Chrome installed.
+For a Windows app window, run `npm start`. With the .NET 8 SDK installed on Windows x64, use `npm run make` to publish SysBridge and build the unpacked app and Squirrel installer under `out\v0.7.0`. Run the browser checks with `npm run test:e2e`, `node tests/tools.e2e.mjs`, `node tests/camera.e2e.mjs` and `node tests/pairing-ui.mjs` with Chrome installed.
 
 For phone access from the browser build, close the loopback server and start `npm run serve -- --host 0.0.0.0 --port 3000` on a trusted local network. Open the workspace on the PC at `http://localhost:3000/`, then go to Connect and approve the device. The second device may need access through the existing Windows firewall. The server also accepts `--hostname NAME --tls-cert FILE --tls-key FILE` for a certificate the devices trust. The phone's default controller uses touch and typed text. Audio and camera permissions in a browser depend on its secure origin and browser settings. The Windows and browser versions use separate local storage.
+
+## Showcase & Recovery
+
+Use the unpacked Windows x64 v0.7.0 showcase bundle and a separate standard local account. Close other StillVoice copies before first demo sign-in. The resident demo session keeps port `42913`.
+
+1. Extract `StillVoice-Workspace-Showcase-v0.7.0.zip`. Open elevated 64-bit Windows PowerShell in the extracted directory and run the install command. Omit `-CreateAccount` to use an existing standard local demo account.
+
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-Showcase.ps1 -AccountName StillVoiceDemo -CreateAccount
+   ```
+
+2. Sign in manually as `StillVoiceDemo` and run the profile command from ordinary PowerShell. This sets the demo wallpaper, icon and lock preferences and creates the **Rollback StillVoice Showcase** shortcut. Sign out and back in to load the settings and start the overlay.
+
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\StillVoice Showcase\0.7.0\scripts\Install-Showcase.ps1" -ConfigureProfile
+   ```
+
+3. Open PowerShell or Terminal from the StillVoice launcher and run the rehearsal helper. Use a second device or a recording to time each switch from the request to a usable Windows account picker. Track account selection and authentication separately. Keep notes through demo sign-outs and reopen the helper to record the results.
+
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\StillVoice Showcase\0.7.0\scripts\Test-Showcase.ps1"
+   ```
+
+### Showcase controls
+
+- **Win** opens StillVoice Start. **Alt+Tab** and **Win+Tab** open the live switcher.
+- **Win+L** opens the StillVoice lock screen. **Ctrl+Alt+Delete** opens Windows Security.
+- **Ctrl+Alt+Shift+W** and **Quick Settings → Switch to Windows** disconnect the demo session. Select your original account in Windows. Return to the demo account to resume StillVoice.
+- **Ctrl+Alt+Shift+Backspace** runs panic recovery and restores Explorer. Sign out and back into the demo account to start a fresh overlay.
+
+Maximize a native app, then open Start and Quick Settings from the dock. Test panic and sign out and back in. For crash recovery, open Task Manager Details with the **Command line** column visible and end the demo `SysBridge.exe` process marked `--overlay`. The `--watchdog` process should restore Explorer and the saved work area.
+
+### Rollback
+
+Run this in elevated PowerShell from your original account, or use the installed rollback shortcut after panic and approve Windows elevation.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\StillVoice Showcase\0.7.0\scripts\Rollback-Showcase.ps1"
+```
+
+Rollback disables the demo task first, closes the overlay so RecoveryWatchdog can restore Explorer and the saved work area, resets the demo lock and icon settings, and restores the wallpaper backup. Sign out and back in to apply the Explorer preferences or to recover if the desktop is still hidden. The account and workspace files are retained.
+
+### Optional power-on demonstration
+
+After manual rehearsal and rollback pass, reinstall the demo task, prepare its profile again, and confirm a manual demo sign-in. Then run Microsoft's `Autologon64.exe` separately, enter the demo credentials in its dialog, and select **Enable**. Hold **Shift** before automatic sign-in to bypass it for that boot. To undo it, select **Disable** in Autologon before running showcase rollback. Windows stores the demo password as an LSA secret that a local administrator can retrieve. [Microsoft Sysinternals Autologon](https://learn.microsoft.com/en-us/sysinternals/downloads/autologon)
 
 ## Bundled assets
 

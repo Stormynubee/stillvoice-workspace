@@ -1,7 +1,7 @@
 {
   "name": "stillvoice-workspace",
   "productName": "StillVoice Workspace",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "private": true,
   "description": "An accessible study desktop with touchless controls and StillVoice breaks.",
@@ -12,7 +12,7 @@
     "build": "vite build",
     "serve": "node server/index.mjs",
     "start": "npm run build && electron .",
-    "make": "npm run build && electron-forge make",
+    "make": "powershell.exe -NoProfile -File scripts/Build-WindowsRelease.ps1",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "node tests/workspace.e2e.mjs"
   },

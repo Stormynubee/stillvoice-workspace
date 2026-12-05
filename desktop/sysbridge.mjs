@@ -1,4 +1,10 @@
 import { spawn as spawnProcess } from 'node:child_process';
+import { resolve } from 'node:path';
+
+export function resolveSysBridge({ packaged, resourcesPath, appPath, devOverride }) {
+  if (packaged) return resolve(resourcesPath, 'sysbridge', 'SysBridge.exe');
+  return devOverride ? resolve(devOverride) : resolve(appPath, 'resources', 'sysbridge', 'SysBridge.exe');
+}
 
 const maxFrame = 512 * 1024;
 const decoder = new TextDecoder('utf-8', { fatal: true });
