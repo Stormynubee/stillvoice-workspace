@@ -10,6 +10,8 @@ import { desktopLanMode, lanRelaunchArgs } from './lan-mode.mjs';
 import { allowAppPermission, sameAppOrigin } from './policy.mjs';
 import { createSpeechService } from './speech.mjs';
 import { completeSquirrelEvent, squirrelShortcutOption } from './windows-install.mjs';
+import { demoAccountSid, launchMode } from './launch-mode.mjs';
+import { createOverlay, showOverlaySplash } from './overlay-windows.mjs';
 
 const DEFAULT_PORT = 42913;
 const policy = [
@@ -36,6 +38,10 @@ const systemSettings = new Map([
 ]);
 const useLan = desktopLanMode(process.argv.slice(1), process.env.STILLVOICE_LAN);
 const startFullscreen = process.argv.includes('--fullscreen');
+const overlayRequested = process.platform === 'win32' && process.arch === 'x64' &&
+  launchMode(process.argv.slice(1)) === 'overlay';
+let overlay;
+let closeSplash;
 const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url));
 let appWindow;
 let server;
@@ -87,6 +93,10 @@ function handleWorkspaceKey(event, input) {
     setFocusLock(!focusLocked);
   } else if (action === 'start' || action === 'meta') {
     event.preventDefault();
+    if (overlay?.active) {
+      if (action === 'start') void overlay.openPanel('start', true);
+      return;
+    }
     if (action === 'meta' && focusLocked) return;
     appWindow.webContents.focus();
     appWindow.webContents.send('stillvoice:start-shortcut');
@@ -170,11 +180,38 @@ async function openWorkspaceWindow() {
   view.on('before-input-event', handleWorkspaceKey);
   view.on('did-start-navigation', () => webReader?.hide());
   appWindow.once('ready-to-show', () => {
+    if (overlayRequested) return;
     if (startFullscreen) appWindow.setFullScreen(true);
     appWindow.show();
   });
-  appWindow.on('closed', () => { webReader?.close(); appWindow = undefined; });
+  appWindow.on('closed', () => {
+    overlay?.close();
+    webReader?.close();
+    appWindow = undefined;
+  });
+  if (overlayRequested) {
+    const executable = app.isPackaged ? join(process.resourcesPath, 'sysbridge', 'SysBridge.exe') :
+      process.env.STILLVOICE_SYSBRIDGE ?? join(app.getAppPath(), 'resources', 'sysbridge', 'SysBridge.exe');
+    overlay = createOverlay({
+      workspace: appWindow, origin, preload, executable, sid: demoAccountSid(process.argv.slice(1)),
+      onFallback: () => {
+        if (appWindow && !appWindow.isDestroyed()) {
+          setFocusLock(false);
+          if (appWindow.isFullScreen()) appWindow.setFullScreen(false);
+        }
+        showExistingWindow();
+      },
+      onWorkspaceFocus: showExistingWindow,
+    });
+    appWindow.on('unresponsive', () => overlay?.fallback(new Error('The workspace stopped responding.')));
+    view.on('render-process-gone', () => overlay?.fallback(new Error('The workspace renderer exited.')));
+  }
   await appWindow.loadURL(origin);
+  if (overlayRequested && appWindow) {
+    await overlay.start();
+    showExistingWindow();
+    closeSplash?.();
+  }
 }
 
 async function prepare() {
@@ -202,11 +239,24 @@ async function prepare() {
     { label: 'View', submenu: [{ label: 'Toggle full screen', accelerator: 'F11', click: toggleFullscreen }] },
     { label: 'Workspace', submenu: [{ role: 'close' }] },
   ]));
+  ipcMain.handle('stillvoice:overlay:active', (event) => Boolean(trustedSender(event) && overlay?.active));
+  ipcMain.handle('stillvoice:overlay:model', (event) => overlay?.isSurface(event) ? overlay.model : null);
+  ipcMain.on('stillvoice:overlay:publish', (event, model) => {
+    if (trustedSender(event) && model && typeof model === 'object') overlay?.publish(model);
+  });
+  ipcMain.handle('stillvoice:overlay:action', (event, action, value) => {
+    if (overlay?.isSurface(event)) return overlay.request(action, value);
+    if (!trustedSender(event) || !overlay?.active) return false;
+    if (action === 'disconnect') return overlay.nativeCommand('disconnect');
+    if (action === 'panel' && (value === 'start' || value === 'quick')) return overlay.openPanel(value, true);
+    return false;
+  });
   ipcMain.handle('stillvoice:fullscreen:get', (event) =>
     trustedSender(event) ? appWindow.isFullScreen() : false
   );
   ipcMain.handle('stillvoice:system-settings', async (event, kind) => {
-    if (!trustedSender(event) || focusLocked || process.platform !== 'win32' || !systemSettings.has(kind)) return false;
+    if ((!trustedSender(event) && !overlay?.isSurface(event)) || focusLocked ||
+        process.platform !== 'win32' || !systemSettings.has(kind)) return false;
     try {
       await shell.openExternal(systemSettings.get(kind));
       return true;
@@ -271,6 +321,7 @@ if (installOption !== null) {
   app.on('second-instance', showExistingWindow);
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', (event) => {
+    overlay?.close();
     server?.close();
     if (waitingForSpeech) return;
     const cleanup = speech?.cancel();
@@ -279,7 +330,12 @@ if (installOption !== null) {
     event.preventDefault();
     void cleanup.finally(() => app.quit());
   });
-  app.whenReady().then(prepare).catch((error) => {
+  app.whenReady().then(() => {
+    if (overlayRequested) closeSplash = showOverlaySplash();
+    return prepare();
+  }).catch((error) => {
+    closeSplash?.();
+    overlay?.close();
     dialog.showErrorBox('StillVoice Workspace could not start', error.message);
     app.exit(1);
   });

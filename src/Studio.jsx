@@ -86,7 +86,7 @@ function Reset({ state, update, open, t }) {
   </div>;
 }
 
-function Guide({ media, lastDirection, open, t }) {
+function Guide({ media, lastDirection, open, overlayActive, t }) {
   return <div className="studio-content">
     <div className="studio-hero"><Compass size={25}/><h1>{t('Guide')}</h1><p>{t('Learn the controls and try them at your own pace.')}</p></div>
     <div className="studio-grid">
@@ -114,7 +114,9 @@ function Guide({ media, lastDirection, open, t }) {
     <section className="studio-section"><h2>{t('Keyboard shortcuts')}</h2>
       <dl className="studio-list"><dt><kbd>Ctrl + \</kbd></dt><dd>{t('Enter or exit Focus Lock')}</dd>
         <dt><kbd>Escape</kbd></dt><dd>{t('Exit Focus Lock or return to dwell')}</dd>
-        <dt><kbd>Ctrl + Shift + Space</kbd></dt><dd>{t('Open workspace Start')}</dd></dl>
+        <dt><kbd>Ctrl + Shift + Space</kbd></dt><dd>{t('Open workspace Start')}</dd>
+        {overlayActive && <><dt><kbd>Ctrl + Alt + Shift + Backspace</kbd></dt><dd>{t('Restore Windows desktop controls')}</dd>
+          <dt><kbd>Ctrl + Alt + Shift + W</kbd></dt><dd>{t('Switch to Windows')}</dd></>}</dl>
     </section>
   </div>;
 }

@@ -4,6 +4,6 @@ import { pairingPlugin } from './server/vite-pairing.mjs';
 
 export default defineConfig({
   plugins: [react(), pairingPlugin()],
-  build: { target: 'chrome131' },
+  build: { target: 'chrome131', rollupOptions: { input: { workspace: 'index.html', overlay: 'overlay.html' } } },
   server: { strictPort: true },
 });

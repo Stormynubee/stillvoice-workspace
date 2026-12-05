@@ -76,6 +76,22 @@ export function DisplayControls({ preferences, volume, settings, t }) {
   </>;
 }
 
+export function SwitchToWindows({ disconnect, t }) {
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function switchAccount() {
+    setPending(true);
+    setFailed(false);
+    try { setFailed(!await disconnect()); }
+    catch { setFailed(true); }
+    finally { setPending(false); }
+  }
+  return <div>
+    <button className="button" data-gesture disabled={pending} onClick={switchAccount}><Monitor size={18}/>{t('Switch to Windows')}</button>
+    {failed && <p className="soft" role="status">{t('Windows could not disconnect this session.')}</p>}
+  </div>;
+}
+
 export function DateTray({ expanded, toggle, notices, t, formatDate, quiet, clockVisible = true }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

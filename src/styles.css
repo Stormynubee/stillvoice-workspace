@@ -112,6 +112,8 @@ small, .soft { color: var(--subtle); }
 .settings-page section > label.setting-row { display: flex; min-height: 46px; align-items: center; justify-content: space-between; }
 .settings-page input[type=checkbox] { width: 20px; height: 20px; }
 
+.overlay-keyboard-quick { position: absolute; z-index: 30; top: 8px; left: 8px; transform: translateY(calc(-100% - 16px)); }
+.overlay-keyboard-quick:focus-visible { transform: none; }
 .taskbar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; min-height: var(--bar); background: var(--paper); border-top: 1px solid #c0cabc; padding: 0 clamp(8px, 2.2vw, 30px); }
 .taskbar-start, .taskbar-end { display: flex; gap: clamp(0px, 1vw, 15px); align-items: center; }
 .taskbar button { position: relative; background: transparent; border: 0; min-width: 48px; min-height: 50px; border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 8px 11px; white-space: nowrap; font-weight: 650; }

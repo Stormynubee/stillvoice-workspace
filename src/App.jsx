@@ -9,7 +9,7 @@ import { bootProfile } from './core/boot-profile.mjs';
 import { commandKey } from './core/studio.mjs';
 import { campusOf, campusNotices, dueAlarms } from './core/campus.mjs';
 import { languageInfo, localize, shellPreferences } from './core/shell.mjs';
-import { DateTray, DisplayControls, LanguagePicker, Notifications, TaskbarPreferences } from './SystemPanels.jsx';
+import { DateTray, DisplayControls, LanguagePicker, Notifications, SwitchToWindows, TaskbarPreferences } from './SystemPanels.jsx';
 import { desktopPreferences, wakeShortcut } from './core/desktop-preferences.mjs';
 import { ContextMenu, Personalization, PowerChoices, PowerScreen, useCustomWallpaper } from './DesktopControls.jsx';
 import Studio, { DirectionPad, WorkspaceBrowser } from './Studio.jsx';
@@ -134,6 +134,8 @@ function Cirrus({ state, draft, close, onRequest, request, proposal, apply, t })
 
 export default function App({ mood }) {
   const [state, setState] = useState(initial);
+  const [overlayActive, setOverlayActive] = useState(false);
+  const overlayAction = useRef(null);
   const stateRef = useRef(state);
   const [startup] = useState(() => bootProfile(mood, state.resumeApp));
   const [mode, setMode] = useState(startup.mood);
@@ -593,7 +595,7 @@ export default function App({ mood }) {
     if (app === 'browser') return <WorkspaceBrowser opening={webEntry} hidden={Boolean(popup || contextMenu || cirrus || power !== 'awake' || media.air)}
       locked={focusLocked} open={openStudio} t={t}/>;
     if (studioApps.has(app)) return <Studio app={app} mode={mode} applyMode={applyMode} locked={focusLocked} toggleLock={toggleFocusLock}
-      state={state} update={update} media={media} lastDirection={lastDirection} open={openStudio} t={t}/>;
+      state={state} update={update} media={media} lastDirection={lastDirection} open={openStudio} overlayActive={overlayActive} t={t}/>;
     if (campusApps.has(app)) return <Campus key={app} app={app} state={state} update={update} t={t} formatDate={formatDate} openApp={openApp}/>;
     if (app === 'study') return <Study state={state} update={update} onWriteTask={openWriteTask} onFocus={startFocus}/>;
     if (app === 'typing') return <TypingPractice {...keyboardOptions} onWrite={() => openApp('write')}/>;
@@ -631,6 +633,50 @@ export default function App({ mood }) {
   };
   const phoneConnected = Boolean(pairing.connected);
   const notices = campusNotices(state.campus, today);
+  const dismissNotice = id => update(previous => {
+    const campus = campusOf(previous);
+    return { ...previous, campus: { ...campus, dismissed: [...campus.dismissed, id].slice(-500) } };
+  });
+  overlayAction.current = ({ action, value }) => {
+    switch (action) {
+      case 'open-app': openApp(value); break;
+      case 'open-draft': if (stateRef.current.drafts.some(draft => draft.id === value)) openDraft(value); break;
+      case 'power': runPower(value); break;
+      case 'setting': settings(value.key, value.value); break;
+      case 'camera': media.setEnabled(!media.enabled); break;
+      case 'stop-mic': stopMic(); break;
+      case 'stop-sound': sound.stop(); break;
+      case 'focus-lock': void toggleFocusLock(); break;
+      case 'settings-page': openSettings(value); break;
+      case 'cirrus': setPopup(null); setCirrus(value => !value); break;
+      case 'dismiss-notice': dismissNotice(value); break;
+    }
+  };
+  useEffect(() => {
+    const desktop = globalThis.stillvoiceDesktop;
+    if (!desktop?.overlayActive) return;
+    let current = true;
+    let received = false;
+    const stopStatus = desktop.onOverlayActive(active => {
+      received = true;
+      setOverlayActive(active);
+    });
+    const stopAction = desktop.onOverlayWorkspaceAction(value => overlayAction.current?.(value));
+    void desktop.overlayActive().then(active => {
+      if (current && !received) setOverlayActive(active);
+    }).catch(() => {});
+    return () => { current = false; stopStatus(); stopAction(); };
+  }, []);
+  useEffect(() => {
+    if (overlayActive) globalThis.stillvoiceDesktop.publishOverlay({
+      app, preferences, desktopOptions: { clockVisible: desktopOptions.clockVisible, compactBar: desktopOptions.compactBar,
+        pinLabels: desktopOptions.pinLabels }, focus: state.focus,
+      drafts: state.drafts.slice(0, 200).map(draft => ({ id: draft.id, title: draft.title })),
+      notices: notices.slice(0, 100), volume: state.settings.volume, quiet: appearance.quiet,
+      cameraLive: media.status === 'live', cameraEnabled: media.enabled, micOn, phoneConnected,
+      soundActive: sound.active, focusLocked,
+    });
+  });
   const contextItems = contextMenu?.kind === 'taskbar' ? [
     { label: 'Taskbar settings', icon: Settings2, action: () => openSettings('taskbar-settings') },
     { label: preferences.barLayout === 'centered' ? 'Align left' : 'Align center', icon: Monitor,
@@ -657,6 +703,7 @@ export default function App({ mood }) {
       '--wallpaper-image': wallpaper.url ? `url("${wallpaper.url}")` : undefined }}
     className={'desktop' + (desktopOptions.compactBar ? ' compact-bar' : '') + (!desktopOptions.pinLabels ? ' icon-pins' : '')
       + (appearance.quiet ? ' quiet' : '') + (appearance.largeText ? ' large-text' : '') + (appearance.reducedMotion ? ' reduce-motion' : '')}>
+    {overlayActive && <button className="button overlay-keyboard-quick" onClick={() => setPopup('quick')}>{t('Quick settings')}</button>}
     {focusLocked && <div className="focus-ribbon"><span><LockKeyhole size={16}/> {t('Focus Lock')} <kbd>Ctrl + \</kbd></span>
       <button className="button" data-gesture onClick={toggleFocusLock}>{t('Exit Focus Lock')}</button></div>}
     <main className={'desk-area' + (cirrus ? ' has-cirrus' : '')} aria-label={t('Desktop')}
@@ -680,12 +727,10 @@ export default function App({ mood }) {
     {popup && <button className="close-layer" aria-label="Close menu" onClick={() => setPopup(null)}/>}
     {popup === 'start' && <StartMenu openApp={openApp} state={state} onDraft={openDraft} runPower={runPower} t={t}/>}
     {popup === 'notices' && <Notifications notices={notices} quiet={preferences.dnd} openApp={openApp} t={t} formatDate={formatDate}
-      dismiss={id => update(previous => {
-        const campus = campusOf(previous);
-        return { ...previous, campus: { ...campus, dismissed: [...campus.dismissed, id].slice(-500) } };
-      })}/>}
+      dismiss={dismissNotice}/>}
     {popup === 'quick' && <section className="flyout quick-panel" aria-label={t('Quick settings')}>
       <h2>{t('Quick settings')}</h2>
+      {overlayActive && <SwitchToWindows disconnect={() => globalThis.stillvoiceDesktop.overlayAction('disconnect')} t={t}/>}
       <DisplayControls preferences={preferences} volume={state.settings.volume} settings={settings} t={t}/>
       <button className="button" data-gesture onClick={() => openApp('modes')}><Compass size={18}/> {t('Modes')}</button>
       <button className="button" data-gesture onClick={toggleFocusLock}><LockKeyhole size={18}/> {t(focusLocked ? 'Exit Focus Lock' : 'Enter Focus Lock')}</button>
@@ -701,7 +746,7 @@ export default function App({ mood }) {
       <button className="button" data-gesture onClick={() => openSettings('taskbar-settings')}><Settings2 size={18}/> {t('Taskbar settings')}</button>
       <button className="button" data-gesture onClick={() => openApp('settings')}><Settings2 size={18}/> {t('Settings')}</button>
     </section>}
-    <nav className={'taskbar ' + (preferences.barLayout === 'centered' ? 'bar-centered ' : '') + (preferences.barMotion ? 'bar-motion' : '')}
+    {(!overlayActive || media.air) && <nav className={'taskbar ' + (preferences.barLayout === 'centered' ? 'bar-centered ' : '') + (preferences.barMotion ? 'bar-motion' : '')}
       aria-label={t('Taskbar')} tabIndex={0} onContextMenu={event => showContext(event, 'taskbar')} onKeyDown={event => contextKey(event, 'taskbar')}>
       <div className="taskbar-start"><button aria-expanded={popup === 'start'} data-gesture onClick={() => setPopup(popup === 'start' ? null : 'start')}><Flower2 size={23}/><span>{t('Start')}</span></button>
         {preferences.pins.map(id => {
@@ -715,7 +760,7 @@ export default function App({ mood }) {
           notices={notices} quiet={preferences.dnd} t={t} formatDate={formatDate} clockVisible={desktopOptions.clockVisible}/>
         {(media.status === 'live' || micOn) && <button className="live-device" data-gesture onClick={() => setPopup('quick')}>{[media.status === 'live' && 'Camera on', micOn && 'Mic on'].filter(Boolean).join(' · ')}</button>}
       </div>
-    </nav>
+    </nav>}
     {contextMenu && <ContextMenu menu={contextMenu} items={contextItems} close={() => setContextMenu(null)} t={t}/>}
     <DirectionPad media={media} command={runDirection} practice={app === 'guide'} t={t}/>
     {preferences.brightness < 100 && <div className="brightness-layer" aria-hidden="true"/>}

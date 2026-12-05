@@ -8,6 +8,13 @@ const subscribe = (channel, callback) => {
 contextBridge.exposeInMainWorld(
   'stillvoiceDesktop',
   Object.freeze({
+    overlayActive: () => ipcRenderer.invoke('stillvoice:overlay:active'),
+    onOverlayActive: callback => subscribe('stillvoice:overlay:active', callback),
+    overlayModel: () => ipcRenderer.invoke('stillvoice:overlay:model'),
+    onOverlayModel: callback => subscribe('stillvoice:overlay:model', callback),
+    overlayAction: (action, value) => ipcRenderer.invoke('stillvoice:overlay:action', action, value),
+    publishOverlay: model => ipcRenderer.send('stillvoice:overlay:publish', model),
+    onOverlayWorkspaceAction: callback => subscribe('stillvoice:overlay:workspace-action', callback),
     fullscreen: () => ipcRenderer.invoke('stillvoice:fullscreen:get'),
     focusLock: (enabled) => ipcRenderer.invoke('stillvoice:focus', enabled),
     shortcutState: (awake) => ipcRenderer.send('stillvoice:shortcut-state', awake === true),
