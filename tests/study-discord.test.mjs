@@ -349,6 +349,26 @@ test('voice review shows the original transcript and interprets spoken punctuati
   assert.equal(f.state.tasks.at(-1).draftId, f.state.drafts.at(-1).id);
 });
 
+test('voice can recover a misheard timer opening without guessing the duration or executing it', async t => {
+  let transcript = 'Star 10 winner to focus timer.';
+  const f = await fixture(t, {
+    fetchImpl: async () => new Response(new Uint8Array([1, 2, 3])),
+    transcribe: async () => transcript,
+  });
+  assert.equal(f.service.setMode('instant'), true);
+  await f.send('', VOICE_NOTE);
+  assert.match(f.last().content, /couldn’t match/);
+  assert.equal(f.bridge.view().preview, null);
+  transcript = 'Start out ten minute focus timer.';
+  await f.send('', VOICE_NOTE);
+  assert.match(f.last().content, /Transcript: Start out ten minute focus timer\./);
+  assert.match(f.last().content, /10 minutes/);
+  assert.equal(f.state.focus.status, 'idle');
+  await f.send('!CONFIRM', { reply: f.last().id });
+  assert.equal(f.state.focus.durationMs, 600_000);
+  assert.equal(f.state.focus.status, 'running');
+});
+
 test('an uncached event without a channel type must be verified as a one-to-one DM', async t => {
   const f = await fixture(t);
   const found = [];

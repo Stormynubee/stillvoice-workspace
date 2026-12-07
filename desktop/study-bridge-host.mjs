@@ -61,12 +61,12 @@ export async function createStudyBridgeHost({
     voiceReady = Boolean(typeof path === 'string' && isAbsolute(path) &&
       /^ffmpeg(?:\.exe)?$/i.test(basename(path)) && await access(path).then(() => true, () => false));
   }
-  const voiceAvailable = () => voiceReady && speech.available();
-  async function transcribe(buffer, { signal }) {
-    if (!available() || !voiceAvailable() || closed) return '';
+  const voiceAvailable = profile => voiceReady && speech.available(profile);
+  async function transcribe(buffer, { signal }, profile) {
+    if (!available() || !voiceAvailable(profile) || closed) return '';
     const wave = await decodeStudyVoice(buffer, { executable: settings.current().decoder, signal });
     if (!available() || closed) return '';
-    return (await speech.transcribe(wave, { signal })).text;
+    return (await speech.transcribe(wave, { signal, profile })).text;
   }
   const telegram = createStudyTelegram({
     ...(fetchImpl ? { fetchImpl } : {}),
@@ -76,7 +76,8 @@ export async function createStudyBridgeHost({
   });
   const discord = createStudyDiscord({
     createClient: createDiscordClient, dispatch, available, onDisconnect: invalidate,
-    fetchImpl, transcribe, voiceAvailable,
+    fetchImpl, transcribe: (buffer, options) => transcribe(buffer, options, 'discord'),
+    voiceAvailable: () => voiceAvailable('discord'),
     redact: () => [settings.decrypt('telegramToken'), settings.decrypt('providerKey')],
   });
   await checkDecoder();
@@ -129,7 +130,11 @@ export async function createStudyBridgeHost({
       secureStorage: settings.available(), telegramRunning: telegramOn === true && connection.state !== 'stopped',
       telegramState: connection.state, telegramError: connection.error,
       telegramConfigured: Boolean(settings.decrypt('telegramToken')),
-      discord: { configured: Boolean(settings.decrypt('discordToken')), ...discord.status() },
+      discord: {
+        configured: Boolean(settings.decrypt('discordToken')), ...discord.status(),
+        voice: Boolean(voiceAvailable('discord')), speech: speech.available('discord'),
+        enhancedSpeech: speech.discordSpeechEnhanced?.() === true,
+      },
       owner: connection.owner?.userId ?? null,
       pending: pending ? { id: pending.requestId, userId: pending.userId, expiresAt: pending.expiresAt } : null,
       voice: Boolean(voiceAvailable()), decoder: voiceReady, speech: speech.available(),

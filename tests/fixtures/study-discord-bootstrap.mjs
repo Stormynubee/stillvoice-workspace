@@ -131,8 +131,9 @@ globalThis.studyDiscordTest = {
   speech: {
     available: () => true,
     cancel: () => null,
-    async transcribe(wave, { signal }) {
+    async transcribe(wave, { signal, profile }) {
       signal.throwIfAborted();
+      assert.equal(profile, 'discord', 'Native Discord voice requests the enhanced speech profile');
       const clip = waves.get(wave);
       assert.ok(clip, 'Transcription must receive the output of the decoder');
       voiceEvents.push({ stage: 'transcribe', id: clip.id });

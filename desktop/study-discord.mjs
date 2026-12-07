@@ -10,7 +10,7 @@ const UNDO_MS = 5 * 60_000;
 const MAX_SEEN = 512;
 const MAX_WAITING = 12;
 const SEND_TIMEOUT = 10_000;
-const VOICE_TIMEOUT = 30_000;
+const VOICE_TIMEOUT = 45_000;
 const DM = 1;
 const REPLY = 19;
 const SUPPRESS_EMBEDS = 4;
@@ -120,6 +120,10 @@ function formatPreview(preview, text, secrets, transcript) {
 }
 
 function spokenStudyText(transcript) {
+  // Recover a clipped start word or a misheard article, not the duration or
+  // action. The strict study parser still validates the full timer phrase.
+  const timer = /^(?:start out|star(?: a)?) (.{1,32}?[\s\p{Dash_Punctuation}]+minutes? focus timer[.!?]*)$/iu.exec(transcript);
+  if (timer) return `Start a ${timer[1]}`;
   // Whisper may omit the separator. Restore it only for these explicit
   // capture/task forms; the original transcript is still shown for review.
   const parts = /^((?:(?:save(?: this as)?|capture)\s+(?:[\p{L}\d -]{1,80}?\s+)?note(?:\s+as\s+a\s+task)?|(?:create|add)\s+(?:[\p{L}\d -]{1,80}?\s+)?task))(?:\s*:|\s+[—–-]\s+|[,.]\s+|\s+colon\b|\s+)\s*([\s\S]+)$/iu.exec(transcript);

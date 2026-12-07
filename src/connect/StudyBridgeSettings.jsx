@@ -31,6 +31,7 @@ function StudyVoiceDecoder({ status, busy, onChoose, feedback }) {
   return <>
     <p>{!status ? 'Checking local voice transcription…' : status.voice ? 'Local English voice transcription is ready.' :
       `Voice messages need ${missing.join(' and ')}. Text and phone keyboard dictation still work.`}</p>
+    {status?.voice && status.enhancedSpeech && <p>Enhanced recognition: Whisper Small English.</p>}
     <button type="button" className="sv-connect-secondary" disabled={busy || !status}
       onClick={onChoose}>Choose local FFmpeg</button>
     {feedback && <p className="sv-connect-hint" role="status">{feedback}</p>}
@@ -132,7 +133,9 @@ function DiscordSettings({ desktop, status, onStatus, decoderBusy, onChooseDecod
     <p>Record native voice with Discord’s own voice-message button. StillVoice transcribes short English commands on this PC; check the transcript in the preview.
       {status?.voiceLimits && <> Use clips of at most {status.voiceLimits.seconds} seconds and {status.voiceLimits.bytes / 1024} KiB.</>}
       {' '}Uploaded audio files and other attachments aren’t supported.</p>
-    <StudyVoiceDecoder status={status} busy={busy || decoderBusy} onChoose={onChooseDecoder} feedback={decoderFeedback}/>
+    <StudyVoiceDecoder status={status && { decoder: status.decoder, speech: discord?.speech ?? status.speech,
+      voice: discord?.voice ?? status.voice, enhancedSpeech: discord?.enhancedSpeech }}
+      busy={busy || decoderBusy} onChoose={onChooseDecoder} feedback={decoderFeedback}/>
     {feedback && <p className="sv-connect-hint" role="status">{feedback}</p>}
   </details>;
 }

@@ -5,6 +5,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { DISCORD_SPEECH_MODEL, discordSpeechModelPath } from './study-voice-model.mjs';
 
 const MAX_WAV_BYTES = 1024 * 1024;
 const PCM_FORMAT = 1;
@@ -52,10 +53,10 @@ export function validateWave(value) {
   return Buffer.from(buffer);
 }
 
-function isFile(path) {
+function isFile(path, expectedBytes) {
   try {
     const details = statSync(path);
-    return details.isFile() && details.size > 0;
+    return details.isFile() && (expectedBytes === undefined ? details.size > 0 : details.size === expectedBytes);
   } catch {
     return false;
   }
@@ -75,11 +76,13 @@ async function removeRecordingInput(path) {
 
 export function createSpeechService({ resourceDir, tempRoot = tmpdir(), launch = cli, installed = isFile } = {}) {
   const executable = join(resourceDir, 'whisper-cli.exe');
-  const model = join(resourceDir, 'ggml-tiny.en.bin');
+  const defaultModel = join(resourceDir, 'ggml-tiny.en.bin');
+  const enhancedModel = discordSpeechModelPath();
   let job = null;
-  const available = () => installed(executable) && installed(model);
+  const modelFor = profile => profile === 'discord' && installed(enhancedModel, DISCORD_SPEECH_MODEL.bytes) ? enhancedModel : defaultModel;
+  const available = profile => installed(executable) && (modelFor(profile) === enhancedModel || installed(defaultModel));
 
-  async function convert(audio, signal) {
+  async function convert(audio, signal, model, profile) {
     const directory = await mkdtemp(join(tempRoot, 'stillvoice-dictation-')).catch(() => {
       throw new Error('Offline dictation could not create a temporary recording. Check that the PC has free space.');
     });
@@ -107,7 +110,7 @@ export function createSpeechService({ resourceDir, tempRoot = tmpdir(), launch =
       if (error.killed || error.code === 'ETIMEDOUT') {
         throw new Error('Offline dictation took too long. Try speaking a shorter phrase.');
       }
-      if (error.code === 'ENOENT' && !available()) throw new Error(setUpMessage);
+      if (error.code === 'ENOENT' && !available(profile)) throw new Error(setUpMessage);
       throw new Error('The offline speech engine could not transcribe this recording. Try a new, short voice clip.');
     } finally {
       await Promise.all([removeRecordingInput(input), removeRecordingInput(transcript)]);
@@ -115,12 +118,15 @@ export function createSpeechService({ resourceDir, tempRoot = tmpdir(), launch =
     }
   }
 
-  async function transcribe(value) {
+  async function transcribe(value, { signal, profile } = {}) {
     if (job) throw new Error('Offline dictation is already processing a recording.');
-    if (!available()) throw new Error(setUpMessage);
+    const model = modelFor(profile);
+    if (!installed(executable) || (model === defaultModel && !installed(model))) throw new Error(setUpMessage);
     const audio = validateWave(value);
     const controller = new AbortController();
-    const promise = convert(audio, controller.signal);
+    const combined = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
+    combined.throwIfAborted();
+    const promise = convert(audio, combined, model, profile);
     job = { controller, promise };
     try {
       return await promise;
@@ -131,6 +137,7 @@ export function createSpeechService({ resourceDir, tempRoot = tmpdir(), launch =
 
   return {
     available,
+    discordSpeechEnhanced: () => modelFor('discord') === enhancedModel,
     transcribe,
     cancel() {
       if (!job) return null;
