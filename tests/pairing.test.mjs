@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { test } from 'node:test';
 import { createStaticServer } from '../server/index.mjs';
+import { createPairingMiddleware } from '../server/pairing.mjs';
+import { sharesStudySubnet } from '../desktop/study-usb.mjs';
 
 async function runningServer(t, options = {}) {
   const dist = await mkdtemp(join(tmpdir(), 'stillvoice-pairing-test-'));
@@ -170,4 +172,44 @@ test('serves the independent phone route and seekable static audio', async (t) =
   assert.equal(await seek.text(), 'cde');
   assert.equal((await request('/.git/config')).status, 404);
   assert.equal((await request('/assets/missing.js')).status, 404);
+});
+
+test('the cable endpoint accepts only Study Bridge and only on its bound companion link', async t => {
+  const cableOrigin = 'http://192.168.42.21:44000';
+  const headers = { host: new URL(cableOrigin).host, origin: cableOrigin };
+  const pairingMiddleware = createPairingMiddleware({ extraCompanionBases: () => [cableOrigin] });
+  const host = await runningServer(t, { pairingMiddleware });
+  const cable = await runningServer(t, { pairingMiddleware, companionOnly: true, acceptConnection: () => true });
+  const created = (await host.post('host/start')).body;
+  assert.deepEqual(created.companionBases, [cableOrigin]);
+  assert.equal((await cable.request('/')).status, 404);
+  assert.equal((await cable.request('/phone', { headers })).status, 200);
+  assert.equal((await cable.request('/api/pair/host/start', { method: 'POST', headers })).status, 404);
+  const phone = await cable.post('phone/join', { code: created.code }, undefined, headers);
+  assert.equal(phone.body.studyOnly, true);
+  const credential = phone.body.phoneToken;
+  const pending = (await host.post('host/sync', { snapshot }, created.hostToken)).body.pending;
+  await host.post('host/approve', { requestId: pending.id }, created.hostToken);
+  assert.equal((await host.post('phone/sync', {}, credential)).status, 403);
+  assert.equal((await cable.post('phone/sync', {}, credential, headers)).body.snapshot, null);
+  assert.equal((await cable.post('phone/command', { id: 'outside', action: 'focus' }, credential, headers)).status, 403);
+  const command = { id: 'study-1', action: 'study', payload: { v: 1, type: 'propose', text: 'Open Study' } };
+  assert.equal((await cable.post('phone/command', command, credential, headers)).status, 202);
+  assert.equal((await cable.post('phone/command', command, credential, headers)).status, 202);
+  assert.deepEqual((await host.post('host/sync', { snapshot }, created.hostToken)).body.commands, [command]);
+  await host.post('host/ack', { id: command.id, ok: true }, created.hostToken);
+  assert.equal((await cable.post('phone/command', command, credential, headers)).status, 200);
+  const queued = { ...command, id: 'study-2' };
+  assert.equal((await cable.post('phone/command', queued, credential, headers)).status, 202);
+  pairingMiddleware.setStudyEnabled(false);
+  assert.deepEqual((await host.post('host/sync', { snapshot }, created.hostToken)).body.commands, []);
+  assert.equal((await cable.post('phone/sync', {}, credential, headers)).body.studyEnabled, false);
+  assert.equal((await cable.post('phone/command', { ...command, id: 'locked' }, credential, headers)).status, 403);
+  pairingMiddleware.setStudyEnabled(true);
+  assert.equal((await cable.post('phone/command', queued, credential, headers)).body.result.ok, false);
+  pairingMiddleware.closeCableSessions(cableOrigin);
+  assert.equal((await cable.post('phone/sync', {}, credential, headers)).status, 401);
+  assert.equal(sharesStudySubnet('192.168.42.22', '192.168.42.21', '255.255.255.0'), true);
+  assert.equal(sharesStudySubnet('192.168.2.22', '192.168.42.21', '255.255.255.0'), false);
+  assert.equal(sharesStudySubnet('192.168.42.21', '192.168.42.21', '255.255.255.0'), false);
 });

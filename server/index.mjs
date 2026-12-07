@@ -96,11 +96,18 @@ async function serveStatic(request, response, root) {
   stream.pipe(response);
 }
 
-export function createStaticServer({ dist = DEFAULT_DIST, tls, ...pairing } = {}) {
-  const servePairing = createPairingMiddleware(pairing);
+export function createStaticServer({ dist = DEFAULT_DIST, tls, pairingMiddleware, companionOnly = false, acceptConnection, ...pairing } = {}) {
+  const servePairing = pairingMiddleware ?? createPairingMiddleware(pairing);
   const root = resolve(dist);
   function requestHandler(request, response) {
-    void servePairing(request, response, () => serveStatic(request, response, root)).catch(() => {
+    if (companionOnly) {
+      const path = request.url?.split('?')[0] ?? '';
+      if (acceptConnection && !acceptConnection(request.socket)) return simpleResponse(response, 403, 'Companion link only');
+      if (path !== '/phone' && path !== '/phone/' && !path.startsWith('/assets/') && !path.startsWith('/api/pair/phone/')) {
+        return simpleResponse(response, 404, 'Not found');
+      }
+    }
+    void servePairing(request, response, () => serveStatic(request, response, root), { companionOnly }).catch(() => {
       if (response.headersSent) return response.destroy();
       simpleResponse(response, 500, 'Unexpected server error');
     });

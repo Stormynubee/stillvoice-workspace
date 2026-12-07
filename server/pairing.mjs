@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
+import { publicStudyResult, studyRequest } from './study-wire.mjs';
 
 const INVITE_LIFETIME = 120_000;
 const SESSION_LIFETIME = 4 * 60 * 60_000;
@@ -8,7 +9,7 @@ const HOST_RECONNECT_AFTER = 12_000;
 const COMMAND_LIFETIME = 30_000;
 const MAX_SESSIONS = 24;
 const MAX_JSON_BYTES = 20_000;
-const COMMANDS = new Set(['insert', 'undo', 'readBack', 'focus', 'break', 'resume']);
+const COMMANDS = new Set(['insert', 'undo', 'readBack', 'focus', 'break', 'resume', 'study']);
 const DOCUMENT_COMMANDS = new Set(['insert', 'undo', 'readBack']);
 const EDIT_COMMANDS = new Set(['insert', 'undo']);
 const PUBLIC_ERRORS = new Set(['stale_document', 'unavailable', 'command_failed', 'command_expired', 'readback_unavailable']);
@@ -100,10 +101,11 @@ function requestOrigin(request, allowedHosts) {
   }
 }
 
-export function createPairingMiddleware({ now = Date.now, lan = false, allowedHostname } = {}) {
+export function createPairingMiddleware({ now = Date.now, lan = false, allowedHostname, extraCompanionBases = () => [] } = {}) {
   const hosts = new Map();
   const joins = new Map();
   const failedJoins = new Map();
+  let studyEnabled = true;
   let localIps = getLocalIps();
   const baseHosts = [
     ...LOOPBACK_HOSTS,
@@ -140,9 +142,15 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
     const action = body.action;
     if (!id || !COMMANDS.has(action)) return reply(response, 400, { error: 'invalid_command' });
     if (host.ack.has(id)) return reply(response, 200, { result: host.ack.get(id) });
+    if (action === 'study' && !studyEnabled) return reply(response, 403, { error: 'unavailable' });
     if (host.queued?.command.id === id) return reply(response, 202, { pending: true });
     if (host.queued) return reply(response, 409, { error: 'command_pending' });
     const command = { id, action, payload: {} };
+    if (action === 'study') {
+      const request = studyRequest(body.payload);
+      if (!request) return reply(response, 400, { error: 'invalid_command' });
+      command.payload = request;
+    }
     if (DOCUMENT_COMMANDS.has(action)) {
       command.documentId = safeId(body.documentId);
       command.baseRevision = integer(body.baseRevision);
@@ -174,12 +182,16 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
     return reply(response, 202, { pending: true });
   }
 
-  return async function middleware(request, response, next) {
+  async function middleware(request, response, next, { companionOnly = false } = {}) {
     const rawPath = request.url?.split('?')[0] ?? '';
     if (!rawPath.startsWith('/api/pair/')) return next();
     const path = rawPath.slice('/api/pair/'.length);
-    const originUrl = requestOrigin(request, allowedHosts);
-    if (!originUrl || request.headers['sec-fetch-site'] === 'cross-site' ||
+    const extraBases = extraCompanionBases();
+    const requestHosts = extraBases.length
+      ? new Set([...allowedHosts, ...extraBases.map(base => new URL(base).hostname)]) : allowedHosts;
+    const originUrl = requestOrigin(request, requestHosts);
+    if (!originUrl || companionOnly && !extraBases.includes(originUrl.origin) ||
+        request.headers['sec-fetch-site'] === 'cross-site' ||
         (request.headers.origin && request.headers.origin !== originUrl.origin)) {
       return reply(response, 403, { error: 'forbidden_origin' });
     }
@@ -219,7 +231,7 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
         : [...new Set([...(allowedHostname ? [allowedHostname] : []), ...localIps])];
       return reply(response, 200, {
         hostToken, code, inviteToken, expiresAt: issuedAt + INVITE_LIFETIME,
-        companionBases: advertised.map((hostname) => originUrl.protocol + '//' + hostname + port),
+        companionBases: [...extraBases, ...advertised.map((hostname) => originUrl.protocol + '//' + hostname + port)],
       });
     }
 
@@ -241,11 +253,12 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
       }
       const phoneToken = newToken();
       const deviceName = data.deviceName === 'Second PC' ? 'Second PC' : 'Phone';
-      host.phone = { token: phoneToken, id: newToken(), deviceName, expiresAt: now() + INVITE_LIFETIME, approved: false };
+      host.phone = { token: phoneToken, id: newToken(), deviceName, expiresAt: now() + INVITE_LIFETIME,
+        approved: false, ...(companionOnly ? { cableOrigin: originUrl.origin, address } : {}) };
       host.code = null;
       host.inviteToken = null;
       joins.set(phoneToken, host);
-      return reply(response, 200, { phoneToken, status: 'pending' });
+      return reply(response, 200, { phoneToken, status: 'pending', studyOnly: companionOnly });
     }
 
     if (path.startsWith('host/')) {
@@ -255,6 +268,7 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
       if (path === 'host/sync') {
         host.lastSeen = now();
         if (data.snapshot) host.snapshot = publicSnapshot(data.snapshot);
+        host.study = studyEnabled ? publicStudyResult(data.study) : null;
         const pending = host.phone && !host.phone.approved
           ? { id: host.phone.id, deviceName: host.phone.deviceName, expiresAt: host.phone.expiresAt } : null;
         return reply(response, 200, {
@@ -280,6 +294,12 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
         host.result = data.ok === true ? { id: data.id, ok: true } : {
           id: data.id, ok: false, error: PUBLIC_ERRORS.has(data.error) ? data.error : 'command_failed',
         };
+        if (host.queued.command.action === 'study') {
+          // Don't keep note bodies in the acknowledged-ID cache.
+          const study = publicStudyResult(data.study);
+          if (study) host.result.study = { ok: study.ok, ...(study.message ? { message: study.message } : {}) };
+          host.study = publicStudyResult(data.studyView);
+        }
         if (data.snapshot) host.snapshot = publicSnapshot(data.snapshot);
         host.ack.set(data.id, host.result);
         host.queued = null;
@@ -299,6 +319,9 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
     if (path.startsWith('phone/')) {
       const host = joins.get(credential);
       if (!host) return reply(response, 401, { error: 'session_closed' });
+      if (host.phone.cableOrigin
+        ? !companionOnly || host.phone.cableOrigin !== originUrl.origin || host.phone.address !== address
+        : companionOnly) return reply(response, 403, { error: 'unavailable' });
       if (path === 'phone/disconnect') {
         joins.delete(credential);
         for (const [key, record] of hosts) {
@@ -307,22 +330,49 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
         return reply(response, 200, { connected: false });
       }
       if (path === 'phone/sync') {
+        const online = now() - host.lastSeen < HOST_RECONNECT_AFTER;
         return reply(response, 200, host.phone.approved
           ? {
-              status: now() - host.lastSeen >= HOST_RECONNECT_AFTER ? 'reconnecting' : 'connected',
-              snapshot: host.snapshot,
-              result: host.result,
+              status: online ? 'connected' : 'reconnecting',
+              studyOnly: companionOnly,
+              studyEnabled,
+              ...(online ? {
+                snapshot: companionOnly || !host.snapshot ? null : host.snapshot,
+                result: host.result,
+                ...(host.study ? { study: host.study } : {}),
+              } : {}),
             }
-          : { status: 'pending' });
+          : { status: 'pending', studyOnly: companionOnly });
       }
       if (path === 'phone/command') {
         if (!host.phone.approved) return reply(response, 403, { error: 'not_approved' });
         if (now() - host.lastSeen >= HOST_RECONNECT_AFTER) {
           return reply(response, 409, { error: 'offline' });
         }
+        if (companionOnly && data.action !== 'study') return reply(response, 403, { error: 'unavailable' });
         return enqueue(host, data, response);
       }
     }
     return reply(response, 404, { error: 'not_found' });
+  }
+  middleware.setStudyEnabled = enabled => {
+    studyEnabled = enabled;
+    if (enabled) return;
+    for (const host of hosts.values()) {
+      host.study = null;
+      if (host.queued?.command.action !== 'study') continue;
+      const { id } = host.queued.command;
+      host.result = { id, ok: false, error: 'unavailable' };
+      host.ack.set(id, host.result);
+      host.queued = null;
+    }
   };
+  middleware.closeCableSessions = origin => {
+    for (const [token, host] of hosts) {
+      if (host.phone?.cableOrigin !== origin) continue;
+      joins.delete(host.phone.token);
+      hosts.delete(token);
+    }
+  };
+  return middleware;
 }
