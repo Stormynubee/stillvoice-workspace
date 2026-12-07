@@ -8,8 +8,9 @@ const discordConnectionLabel = {
   stopped: 'Stopped', connecting: 'Connecting', ready: 'Connected', reconnecting: 'Reconnecting', error: 'Connection error',
 };
 const discordActionFeedback = {
-  token: ['Discord token saved. The bot will connect now.', 'Could not save the Discord token. Check the token and secure storage.'],
-  start: ['Starting the Discord bot…', 'Could not start the Discord bot. Check the token and PC internet connection.'],
+  // Connection progress comes from the live bot status, not the action result.
+  token: ['Discord token saved.', 'Could not save the Discord token. Check the token and secure storage.'],
+  start: ['', 'Could not start the Discord bot. Check the token and PC internet connection.'],
   stop: ['Discord bot stopped and account approval cleared.', 'Could not stop the Discord bot. Try again.'],
   revoke: ['Discord account revoked.', 'Could not revoke the Discord account. Try again.'],
   invite: ['', 'Could not create an invitation. Check that the Discord bot is connected and no account is approved.'],
