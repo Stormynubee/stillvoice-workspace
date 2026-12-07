@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { MAX_STUDY_INSTRUCTION, studyAction, studyId } from '../server/study-wire.mjs';
+import { typedStudyRequest as typedRequest, studyReceiptMessages as receiptMessages } from './study-message.mjs';
 import { STUDY_VOICE_MAX_BYTES, STUDY_VOICE_MAX_SECONDS } from './study-voice.mjs';
 
 const API = 'https://api.telegram.org';
@@ -129,12 +130,6 @@ function previewText(preview, action, text, token) {
   ].join('\n').replaceAll(token, '[redacted]') };
 }
 
-function typedRequest(text, id) {
-  const separated = /^(Ask:[^\r\n]+)\r?\nNote:\s*([\s\S]+)$/i.exec(text);
-  return { v: 1, type: id ? 'replace' : 'propose', ...(id ? { id } : {}),
-    text: separated ? separated[1] : text, ...(separated ? { note: separated[2] } : {}) };
-}
-
 function spokenRequest(text) {
   // Local ASR may omit punctuation. Only the explicit spoken capture form
   // gets punctuation restored; other requests still use the exact parser.
@@ -144,14 +139,6 @@ function spokenRequest(text) {
   const body = capture[2].replace(/(?<![.!?])\s+(make it a task(?: and start a [\w -]+ minutes? focus (?:session|timer))?[.!?]*)$/i, '. $1');
   return `${capture[1]}: ${body}`;
 }
-
-const receiptMessages = new Set([
-  'Opened write.', 'Opened study.', 'Opened focus.', 'Focus started.', 'Focus paused.', 'Focus resumed.',
-  ...['Note saved.', 'Note and linked Study task saved.'].flatMap(message => [
-    message, `${message} Focus started.`, `${message} The focus timer was not changed.`,
-    `${message} The focus timer could not be saved.`,
-  ]),
-]);
 
 /**
  * Telegram long polling only. Electron owns credentials, owner persistence and IPC.

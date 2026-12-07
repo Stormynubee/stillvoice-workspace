@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { access } from 'node:fs/promises';
 import { basename, isAbsolute } from 'node:path';
 import { publicStudyResult, studyAction, studyRequest } from '../server/study-wire.mjs';
+import { createStudyDiscord, isDiscordStudyToken } from './study-discord.mjs';
 import { createStudyProvider, STUDY_PROVIDER_MODELS } from './study-provider.mjs';
 import { createStudySettings } from './study-settings.mjs';
 import { createStudyTelegram } from './study-telegram.mjs';
@@ -11,7 +12,9 @@ const unavailable = { ok: false, error: 'unavailable', message: 'Keep StillVoice
 const invalid = { ok: false, error: 'invalid_request', message: 'This Study Bridge setting is not valid.' };
 const configured = message => ({ ok: true, message });
 
-export async function createStudyBridgeHost({ directory, safeStorage, speech, available, send, selectDecoder, fetchImpl }) {
+export async function createStudyBridgeHost({
+  directory, safeStorage, speech, available, send, selectDecoder, fetchImpl, createDiscordClient,
+}) {
   const settings = await createStudySettings({ directory, safeStorage });
   const provider = createStudyProvider({ ...(fetchImpl ? { fetchImpl } : {}) });
   const tickets = new Map();
@@ -22,13 +25,16 @@ export async function createStudyBridgeHost({ directory, safeStorage, speech, av
   let closed = false;
 
   function invalidate(source) {
-    if (!source) telegram.invalidate();
+    if (!source) {
+      telegram.invalidate();
+      discord.invalidate();
+    }
     for (const [ticket, pending] of tickets) if (!source || pending.source === source) {
       tickets.delete(ticket);
       clearTimeout(pending.timer);
       pending.resolve(unavailable);
     }
-    activeModel?.abort();
+    if (!source || !source.startsWith('discord:')) activeModel?.abort();
     send('stillvoice:study:disconnect', source ?? null);
   }
   function dispatch(source, input) {
@@ -65,6 +71,10 @@ export async function createStudyBridgeHost({ directory, safeStorage, speech, av
       return (await speech.transcribe(wave, { signal })).text;
     },
   });
+  const discord = createStudyDiscord({
+    createClient: createDiscordClient, dispatch, available, onDisconnect: invalidate,
+    redact: () => [settings.decrypt('telegramToken'), settings.decrypt('providerKey')],
+  });
   await checkDecoder();
 
   function runTelegram() {
@@ -77,12 +87,20 @@ export async function createStudyBridgeHost({ directory, safeStorage, speech, av
   }
   runTelegram();
 
+  function runDiscord() {
+    const { discordOn, discordOwner } = settings.current();
+    const token = settings.decrypt('discordToken');
+    return !closed && discordOn === true && discord.start({ token, owner: discordOwner });
+  }
+  runDiscord();
+
   async function interpret(text, { test = false } = {}) {
     const { providerEnabled, endpoint, model } = settings.current();
     const token = settings.decrypt('telegramToken');
+    const discordToken = settings.decrypt('discordToken');
     if (closed || !available() || !providerEnabled || activeModel ||
       typeof text !== 'string' || text.length > 280 || !text.trim() ||
-      (token && text.includes(token))) return null;
+      (token && text.includes(token)) || (discordToken && text.includes(discordToken))) return null;
     const key = settings.decrypt('providerKey');
     if (!key || text.includes(key)) return null;
     const now = Date.now();
@@ -107,6 +125,7 @@ export async function createStudyBridgeHost({ directory, safeStorage, speech, av
       secureStorage: settings.available(), telegramRunning: telegramOn === true && connection.state !== 'stopped',
       telegramState: connection.state, telegramError: connection.error,
       telegramConfigured: Boolean(settings.decrypt('telegramToken')),
+      discord: { configured: Boolean(settings.decrypt('discordToken')), ...discord.status() },
       owner: connection.owner?.userId ?? null,
       pending: pending ? { id: pending.requestId, userId: pending.userId, expiresAt: pending.expiresAt } : null,
       voice: Boolean(voiceReady && speech.available()), decoder: voiceReady, speech: speech.available(),
@@ -119,6 +138,36 @@ export async function createStudyBridgeHost({ directory, safeStorage, speech, av
     if (closed) return unavailable;
     switch (kind) {
       case 'status': return status();
+      case 'discord:token': {
+        if (!available() || !isDiscordStudyToken(input)) return invalid;
+        const discordToken = settings.encrypt(input);
+        await discord.stop();
+        await settings.set({ discordToken, discordOn: true, discordOwner: null });
+        runDiscord();
+        return configured('Discord is starting. Create an invitation when the bot is connected.');
+      }
+      case 'discord:start':
+        if (!available() || !isDiscordStudyToken(settings.decrypt('discordToken'))) return invalid;
+        await discord.stop();
+        await settings.set({ discordOn: true });
+        runDiscord();
+        return configured('Discord is starting.');
+      case 'discord:stop':
+      case 'discord:revoke': {
+        if (!available()) return unavailable;
+        discord.revoke();
+        if (kind === 'discord:stop') await discord.stop();
+        await settings.set({ discordOwner: null, ...(kind === 'discord:stop' ? { discordOn: false } : {}) });
+        return configured(kind === 'discord:stop' ? 'Discord stopped and phone approval cleared.' : 'Discord phone approval revoked.');
+      }
+      case 'discord:invite': {
+        const invite = discord.invite();
+        return invite ? { ok: true, invite } : { ok: false, message: 'Connect the bot and revoke any old phone before pairing.' };
+      }
+      case 'discord:approve': {
+        const owner = typeof input === 'string' && await discord.approve(input, discordOwner => settings.set({ discordOwner }));
+        return owner ? configured('Discord sender approved.') : { ok: false, message: 'That request expired. Create a new code.' };
+      }
       case 'token': {
         if (typeof input !== 'string' || !/^\d{1,20}:[A-Za-z0-9_-]{1,100}$/.test(input)) return invalid;
         const telegramToken = settings.encrypt(input);
@@ -189,7 +238,7 @@ export async function createStudyBridgeHost({ directory, safeStorage, speech, av
     },
     interpret,
     invalidate,
-    resume() { telegram.invalidate(); },
+    resume() { telegram.invalidate(); discord.invalidate(); },
     respond(ticket, result) {
       const pending = tickets.get(ticket);
       if (!pending) return false;
@@ -199,8 +248,10 @@ export async function createStudyBridgeHost({ directory, safeStorage, speech, av
       return true;
     },
     publish(source, id, result) {
+      if (typeof source !== 'string') return false;
+      if (source.startsWith('discord:')) return discord.publish(source, id, publicStudyResult(result));
       return telegram.publish?.(source, id, publicStudyResult(result)) ?? false;
     },
-    close() { closed = true; invalidate(); return telegram.stop(); },
+    close() { closed = true; invalidate(); return Promise.all([telegram.stop(), discord.stop()]); },
   };
 }
