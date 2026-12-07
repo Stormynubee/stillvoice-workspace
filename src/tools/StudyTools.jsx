@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Delete, Download, Eye, EyeOff, FileText, Plus, Trash2, Upload } from 'lucide-react'
 import { calculate, csv, parseDeck, parseLabEntry, toolList, toolValue } from './tool-data.mjs'
 import { download, filename, localDate, newId, setTool } from './tool-shared.js'
+import CitationLink from './CitationLink.jsx'
 
 const KEYS = ['(', ')', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '^', '=']
 const KEY_NAMES = { '(': 'Open parenthesis', ')': 'Close parenthesis', '%': 'Percent', '÷': 'Divide', '×': 'Multiply', '−': 'Subtract', '+': 'Add', '.': 'Decimal point', '^': 'Power', '=': 'Calculate' }
@@ -50,7 +51,7 @@ export function Calculator({ state, update }) {
   )
 }
 
-export function Flashcards({ state, update }) {
+export function Flashcards({ state, update, openSource, passageStatus }) {
   const cards = toolList(state, 'cards')
   const [selectedId, setSelectedId] = useState(state.tools?.activeCardId ?? '')
   const [answerVisible, setAnswerVisible] = useState(false)
@@ -110,12 +111,17 @@ export function Flashcards({ state, update }) {
         }}><Trash2 size={17} aria-hidden="true" /></button></div>
         <p className="tool-card-front">{current.front}</p>
         {answerVisible && <p className="tool-card-answer" role="status">{current.back}</p>}
+        <CitationLink key={current.id} citation={current.citation} openSource={openSource} />
         <div className="tool-toolbar">
-          <button className="button secondary" disabled={index === 0} onClick={() => select(cards[index - 1])}><ArrowLeft size={17} aria-hidden="true" /> Previous</button>
-          <button className="button" aria-expanded={answerVisible} onClick={() => setAnswerVisible((visible) => !visible)}>{answerVisible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}{answerVisible ? 'Hide answer' : 'Show answer'}</button>
-          <button className="button secondary" disabled={index >= cards.length - 1} onClick={() => select(cards[index + 1])}>Next <ArrowRight size={17} aria-hidden="true" /></button>
+          <button type="button" data-voice-nav={'cards-previous:' + cards[index - 1]?.id} className="button secondary" disabled={index === 0}
+            onClick={() => select(cards[index - 1])}><ArrowLeft size={17} aria-hidden="true" /> Previous</button>
+          <button type="button" data-voice-nav={'cards-answer:' + current.id} className="button" aria-expanded={answerVisible}
+            onClick={() => setAnswerVisible((visible) => !visible)}>{answerVisible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}{answerVisible ? 'Hide answer' : 'Show answer'}</button>
+          <button type="button" data-voice-nav={'cards-next:' + cards[index + 1]?.id} className="button secondary" disabled={index >= cards.length - 1}
+            onClick={() => select(cards[index + 1])}>Next <ArrowRight size={17} aria-hidden="true" /></button>
         </div>
       </div> : <div className="tool-empty"><p>Add a question and answer to start a deck.</p></div>}
+      {passageStatus && <p className="tool-status" role="status">{passageStatus}</p>}
       <div className="tool-toolbar"><p className="tool-status" role="status">{notice}</p>{removed && <button className="button secondary" onClick={() => {
         setTool(update, 'cards', (previous) => [...previous, removed].slice(0, 200))
         select(removed)
@@ -137,7 +143,7 @@ const JOURNAL_FIELDS = [
   ['question', 'Research question'], ['method', 'Method'], ['observations', 'Observations'], ['conclusion', 'Conclusion'],
 ]
 
-export function LabNotebook({ state, update }) {
+export function LabNotebook({ state, update, saveToJournal }) {
   const entries = toolList(state, 'labEntries')
   const selectedId = toolValue(state, 'labSelected', '')
   const selected = entries.find((entry) => entry.id === selectedId) || entries[0]
@@ -156,7 +162,18 @@ export function LabNotebook({ state, update }) {
   }
 
   function create() {
-    addEntry({ id: newId(), title: 'Untitled experiment', date: localDate(), readings: [] }, 'Entry created.')
+    const entry = { id: newId(), title: 'Untitled experiment', date: localDate(), readings: [] }
+    addEntry(entry, 'Entry created.')
+    if (saveToJournal && entries.length < 50) void link(entry)
+  }
+
+  async function link(entry) {
+    try {
+      await saveToJournal({ kind: 'lab', targetId: entry.id, title: entry.title })
+      setNotice('Experiment saved in Journal.')
+    } catch (error) {
+      setNotice(error.message || 'The experiment could not be linked.')
+    }
   }
 
   async function importEntry(event) {
@@ -217,6 +234,7 @@ export function LabNotebook({ state, update }) {
           ))}
         </div>
         <div className="tool-toolbar">
+          {saveToJournal && <button className="button secondary" data-gesture onClick={() => void link(selected)}>Save experiment to Journal</button>}
           <button className="button secondary" onClick={exportNote}><Download size={17} aria-hidden="true" /> Notes (.md)</button>
           <button className="button secondary" disabled={!selected.readings?.length} onClick={() => download(csv([['Measurement', 'Value', 'Unit'], ...selected.readings.map((row) => [row.label, row.value, row.unit])]), `${filename(selected.title, 'Experiment')}.csv`, 'text/csv')}><Download size={17} aria-hidden="true" /> Data (.csv)</button>
           <button className="button secondary" onClick={() => download(JSON.stringify({ entry: selected }, null, 2), `${filename(selected.title, 'Experiment')}.json`, 'application/json')}>Backup entry</button>

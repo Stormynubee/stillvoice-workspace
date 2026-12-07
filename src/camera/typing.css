@@ -2,6 +2,13 @@
 .typing-settings, .switch-settings { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .typing-settings label, .switch-settings label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .9rem; color: var(--subtle); }
 .typing-settings select, .switch-settings select { min-height: 42px; }
+.typing-motion { padding-block: 8px; border-block: 1px solid var(--line); }
+.typing-motion p { margin: .45rem 0 0; }
+.typing-shortcuts, .shortcut-form, .shortcut-review { display: grid; gap: .55rem; }
+.typing-shortcuts > button { justify-self: start; }
+.shortcut-form, .shortcut-review { border: 1px solid var(--line); border-radius: 9px; padding: .65rem; }
+.shortcut-review label { display: grid; gap: .35rem; }
+.shortcut-review textarea { width: 100%; }
 .typing-predictions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); gap: 6px; }
 .typing-predictions button { font-weight: 700; background: color-mix(in srgb, var(--forest) 10%, var(--surface)); min-height: 49px; }
 .quick-phrases > button { padding: 7px; }

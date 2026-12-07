@@ -20,9 +20,10 @@ function AudioClip({ recording }) {
   return url ? <audio controls preload="metadata" src={url} aria-label={recording.title} /> : null
 }
 
-export default function Recorder({ speechActive, microphoneId, onRecorderActivity, beforeReadBack }) {
+export default function Recorder({ speechActive, microphoneId, microphoneLease, onRecorderActivity, beforeReadBack }) {
   const active = useRef(null)
   const pendingStart = useRef(false)
+  const pendingLease = useRef(null)
   const generation = useRef(0)
   const alive = useRef(false)
   const activity = useRef(null)
@@ -38,6 +39,8 @@ export default function Recorder({ speechActive, microphoneId, onRecorderActivit
     ++generation.current
     const capture = active.current
     if (!capture) {
+      pendingLease.current?.()
+      pendingLease.current = null
       if (pendingStart.current && alive.current) {
         setStatus('idle')
         setMessage('Recording canceled.')
@@ -50,6 +53,7 @@ export default function Recorder({ speechActive, microphoneId, onRecorderActivit
     clearTimeout(capture.limit)
     if (capture.recorder.state !== 'inactive') capture.recorder.stop()
     capture.stream.getTracks().forEach((track) => track.stop())
+    capture.releaseMic()
     activity.current?.(false)
     if (alive.current) setStatus('saving')
   }, [])
@@ -83,6 +87,12 @@ export default function Recorder({ speechActive, microphoneId, onRecorderActivit
       setMessage('Recording is unavailable in this browser.')
       return
     }
+    const releaseMic = microphoneLease ? microphoneLease.acquire('recorder') : () => {}
+    if (!releaseMic) {
+      setMessage('Finish the current microphone activity before recording.')
+      return
+    }
+    pendingLease.current = releaseMic
     const request = ++generation.current
     pendingStart.current = true
     setStatus('requesting')
@@ -96,9 +106,10 @@ export default function Recorder({ speechActive, microphoneId, onRecorderActivit
         return
       }
       pendingStart.current = false
+      pendingLease.current = null
       const mimeType = MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type))
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
-      const take = { recorder, stream, parts: [], startedAt: Date.now(), title: title.trim(), stopping: false }
+      const take = { recorder, stream, releaseMic, parts: [], startedAt: Date.now(), title: title.trim(), stopping: false }
       active.current = take
       recorder.ondataavailable = (event) => { if (event.data.size) take.parts.push(event.data) }
       recorder.onerror = () => {
@@ -109,6 +120,7 @@ export default function Recorder({ speechActive, microphoneId, onRecorderActivit
       recorder.onstop = async () => {
         clearTimeout(take.limit)
         stream.getTracks().forEach((track) => track.stop())
+        releaseMic()
         if (!take.stopping) activity.current?.(false)
         if (alive.current) setStatus('saving')
         try {
@@ -133,7 +145,9 @@ export default function Recorder({ speechActive, microphoneId, onRecorderActivit
       setMessage('Microphone on.')
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop())
+      releaseMic()
       if (alive.current && request === generation.current) {
+        pendingLease.current = null
         pendingStart.current = false
         active.current = null
         setStatus('idle')

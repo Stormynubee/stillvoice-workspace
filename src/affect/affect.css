@@ -1,0 +1,98 @@
+.affect-page {
+  --affect-ink: #223b34;
+  --affect-muted: #52635c;
+  --affect-line: #d3ded5;
+  --affect-fill: #f0f5ef;
+  container: affect / inline-size;
+  color: var(--affect-ink);
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.affect-page :is(h1, h2, h3, p) { margin: 0; }
+.affect-heading { display: grid; gap: 7px; padding-block: 4px; }
+.affect-heading h1 { font-size: 2em; line-height: 1.15; }
+.affect-heading p:not(.affect-eyebrow) { max-inline-size: 55ch; color: var(--affect-muted); }
+.affect-eyebrow { color: #35594c; font-size: .82em; font-weight: 700; }
+.affect-panel {
+  min-inline-size: 0;
+  border: 1px solid var(--affect-line);
+  border-radius: 18px;
+  padding: clamp(12px, 2.5cqi, 24px);
+  background: #fffdf8;
+}
+.affect-page h2 { font-size: 1.23em; }
+.affect-page h3 { font-size: 1em; }
+.affect-section-heading, .affect-section-heading > div, .affect-self > div:first-child {
+  display: grid; gap: 4px;
+}
+.affect-section-heading p, .affect-self p, .affect-technical p, .affect-emotion-levels p { color: var(--affect-muted); }
+.affect-live-inputs { display: grid; gap: 16px; }
+.affect-input-layout { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.affect-camera-column, .affect-device-column { display: grid; gap: 10px; min-inline-size: 0; }
+.affect-camera-preview { block-size: clamp(175px, 29vh, 265px); border-radius: 14px; }
+.affect-camera-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.affect-page .button { min-inline-size: 0; max-inline-size: 100%; white-space: normal; }
+.affect-input-status, .affect-device-state {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--affect-muted); font-size: .9em;
+}
+.affect-summary { display: grid; gap: 10px; background: var(--affect-fill); padding: 14px; border-radius: 14px; }
+.affect-summary > p, .affect-summary-status span, .affect-voice-pitch, .affect-voice-delivery { color: var(--affect-muted); font-size: .9em; }
+.affect-summary-row { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--affect-line); }
+.affect-summary-top { display: flex; gap: 8px; align-items: center; color: #35594c; }
+.affect-summary-top > svg, .affect-disclosure > svg { flex: none; }
+.affect-summary-status { display: grid; gap: 2px; }
+.affect-combined { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--affect-line); border-radius: 12px; background: var(--affect-fill); }
+.affect-combined .tool-status { color: var(--affect-muted); font-size: .9em; }
+.affect-combined .tool-status:empty { display: none; }
+.affect-model-retry { justify-self: start; font-size: .9em; }
+.affect-page .affect-sensor-toggle { justify-content: space-between; min-height: 2.4em; gap: 8px; text-align: start; }
+.affect-summary-top .affect-sensor-toggle { flex: 1; }
+.affect-sensor-toggle[aria-pressed="true"], .affect-choice[aria-pressed="true"] {
+  background: #e5eee4; border-color: #58907b; color: #244e40;
+}
+.affect-sensor-toggle strong { font-size: .88em; }
+.affect-device-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; border-top: 1px solid var(--affect-line); padding-top: 14px; }
+.affect-device-column .camera-field, .affect-device-column .device-picker { margin: 0; min-inline-size: 0; }
+.affect-device-column select { min-width: 0; width: 100%; }
+.affect-device-column > :is(.affect-input-status, .affect-mic-level) { grid-column: 1 / -1; }
+.affect-mic-level { display: grid; gap: 7px; padding: 10px 12px; border-radius: 10px; background: var(--affect-fill); }
+.affect-mic-level-label, .affect-emotion-score-label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 3px 10px; }
+.affect-mic-level-label span, .affect-mic-level p { color: var(--affect-muted); font-size: .88em; }
+.affect-meter { height: 7px; border-radius: 99px; background: #dce7dc; overflow: hidden; }
+.affect-meter > span { display: block; height: 100%; border-radius: inherit; background: #3b7462; }
+.affect-self { display: grid; gap: 12px; background: #f5f3e9; border-color: #dedac7; }
+.affect-self .actions { margin: 0; }
+.affect-mismatch { justify-self: start; }
+.affect-details { padding-block: 8px; }
+.affect-page .affect-disclosure {
+  width: 100%; justify-content: space-between; background: transparent; gap: 12px;
+  border-color: transparent; text-align: start;
+}
+.affect-disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+.affect-details [hidden] { display: none; }
+.affect-emotion-levels, .affect-technical { display: grid; gap: 10px; padding-block: 14px; border-top: 1px solid var(--affect-line); }
+.affect-emotion-sources { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, .85fr); gap: 10px; align-items: start; }
+.affect-emotion-source, .affect-channel {
+  display: grid; gap: 8px; padding: 12px; min-inline-size: 0; border-radius: 12px; background: var(--affect-fill);
+}
+.affect-emotion-source p, .affect-channel p { font-size: .9em; }
+.affect-emotion-source .affect-emotion-note { font-weight: 700; color: var(--affect-ink); }
+.affect-emotion-score-list, .affect-channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.affect-emotion-score { display: grid; gap: 4px; }
+.affect-emotion-score-label { font-size: .9em; }
+.affect-emotion-score-label strong, .affect-meters strong { font-variant-numeric: tabular-nums; }
+.affect-channel { align-content: start; }
+.affect-channel .button { justify-self: start; }
+.affect-channel-quality { display: grid; gap: 4px; }
+.affect-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap: 8px; }
+.affect-meters > div { display: grid; gap: 6px; align-content: start; background: var(--affect-fill); padding: 10px; border-radius: 10px; }
+.affect-no-reading { color: var(--affect-muted); font-size: .9em; }
+
+@container affect (max-width: 34em) {
+  .affect-input-layout, .affect-emotion-sources { grid-template-columns: minmax(0, 1fr); }
+}
+@container affect (max-width: 24em) {
+  .affect-device-column, .affect-emotion-score-list, .affect-channels { grid-template-columns: minmax(0, 1fr); }
+}

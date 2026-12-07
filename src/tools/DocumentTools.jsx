@@ -1,78 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, BookOpen, Download, FilePlus2, FileText, FolderOpen, Search, Trash2 } from 'lucide-react'
-import { download, filename, filesChanged, newId, removeRecord, setTool, storeRecord, useLocalRecords } from './tool-shared.js'
+import { ArrowLeft, ArrowRight, BookOpen, FilePlus2 } from 'lucide-react'
+import { setTool, useLocalRecords } from './tool-shared.js'
+import { importReaderFiles, readerFileAccept, readerSource } from './reader-files.js'
 import ReaderSpeech from './ReaderSpeech.jsx'
+import ReadingPassage from './ReadingPassage.jsx'
 
-const SOURCE = 'readerSource'
-const MEBIBYTE = 1024 * 1024
-
-export function Files({ state, update, openApp, selectDraft }) {
-  const drafts = state.drafts ?? []
-  const { records, storageError } = useLocalRecords('documents')
-  const [query, setQuery] = useState('')
-  const [removeId, setRemoveId] = useState('')
-  const [notice, setNotice] = useState('')
-  const matches = (name) => name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
-
-  function read(type, id) {
-    setTool(update, SOURCE, { type, id })
-    openApp('reader')
-  }
-
-  async function remove(id) {
-    try {
-      await removeRecord('documents', id)
-      filesChanged('documents')
-      setRemoveId('')
-      setNotice('Imported file removed.')
-    } catch (error) {
-      setNotice(error.message || 'The file could not be removed.')
-    }
-  }
-
-  return (
-    <section className="tool-page" aria-label="Files">
-      <div className="tool-toolbar">
-        <label className="tool-search"><Search size={18} aria-hidden="true" /><span className="tool-sr">Search files</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search files" /></label>
-        <button className="button secondary" onClick={() => openApp('reader')}><FolderOpen size={17} aria-hidden="true" /> Import in Reader</button>
-      </div>
-      <div className="tool-section">
-        <h3>Writing drafts</h3>
-        {drafts.filter((draft) => matches(draft.title || 'Untitled draft')).map((draft) => (
-          <article className="tool-row" key={draft.id}>
-            <div className="tool-file-label"><FileText size={20} aria-hidden="true" /><strong>{draft.title || 'Untitled draft'}</strong></div>
-            <div className="tool-actions">
-              <button className="button secondary" onClick={() => { selectDraft(draft.id); openApp('write') }}>Open</button>
-              <button className="button secondary" onClick={() => read('draft', draft.id)}>Read</button>
-              <button className="button secondary tool-icon" aria-label={`Download ${draft.title || 'draft'}`} title="Download text" onClick={() => download(draft.body || '', `${filename(draft.title || 'Draft')}.txt`)}><Download size={18} aria-hidden="true" /></button>
-            </div>
-          </article>
-        ))}
-        {!drafts.some((draft) => matches(draft.title || 'Untitled draft')) && <p className="tool-muted">{query ? 'No matching drafts.' : 'Drafts you create in Write appear here.'}</p>}
-      </div>
-      <div className="tool-section">
-        <h3>Imported files</h3>
-        {records.filter((record) => matches(record.name)).map((record) => (
-          <article className="tool-row" key={record.id}>
-            <div className="tool-file-label"><BookOpen size={20} aria-hidden="true" /><div><strong>{record.name}</strong><small>{record.format.toUpperCase()} · {Math.max(1, Math.round(record.blob.size / 1024))} KB</small></div></div>
-            <div className="tool-actions">
-              <button className="button secondary" onClick={() => read('file', record.id)}>Read</button>
-              <button className="button secondary tool-icon" aria-label={`Download ${record.name}`} title="Download original" onClick={() => download(record.blob, filename(record.name))}><Download size={18} aria-hidden="true" /></button>
-              {removeId === record.id ? <>
-                <button className="button secondary" onClick={() => remove(record.id)}>Remove file</button>
-                <button className="button secondary" onClick={() => setRemoveId('')}>Cancel</button>
-              </> : <button className="button secondary tool-icon" aria-label={`Remove ${record.name}`} title="Remove imported copy" onClick={() => setRemoveId(record.id)}><Trash2 size={18} aria-hidden="true" /></button>}
-            </div>
-          </article>
-        ))}
-        {!records.some((record) => matches(record.name)) && !storageError && <p className="tool-muted">{query ? 'No matching imported files.' : 'Open a text file, Markdown file, or PDF in Reader to keep a local copy.'}</p>}
-      </div>
-      <p className="tool-status" role="status">{storageError || notice}</p>
-    </section>
-  )
-}
-
-function PdfPage({ pdf, number, speech }) {
+function PdfPage({ pdf, number, speech, citation, savePassage }) {
   const canvas = useRef(null)
   const [pageText, setPageText] = useState('')
   const [error, setError] = useState('')
@@ -109,13 +42,15 @@ function PdfPage({ pdf, number, speech }) {
     <canvas ref={canvas} className="tool-pdf" aria-hidden="true" />
     {error && <p role="status" className="tool-status">{error}</p>}
     <ReaderSpeech text={pageText} label="Read page aloud" {...speech} />
-    <details className="tool-pdf-text"><summary>Page {number} text</summary><pre className="tool-readable">{pageText || 'No selectable text is available on this page.'}</pre></details>
+    <details className="tool-pdf-text"><summary>Page {number} text</summary>
+      <ReadingPassage text={pageText} empty="No selectable text is available on this page."
+        citation={{ ...citation, page: number }} savePassage={savePassage} />
+    </details>
   </>
 }
 
-function PdfReader({ blob, speech }) {
+function PdfReader({ blob, speech, savedPage, changePage, citation, savePassage }) {
   const [pdf, setPdf] = useState(null)
-  const [pageNumber, setPageNumber] = useState(1)
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
@@ -142,54 +77,67 @@ function PdfReader({ blob, speech }) {
   }, [blob])
   if (error) return <p role="status" className="tool-status">{error}</p>
   if (!pdf) return <p role="status" className="tool-status">Opening PDF…</p>
+  const pageNumber = Number.isSafeInteger(savedPage) ? Math.max(1, Math.min(savedPage, pdf.numPages)) : 1
   return <>
     <div className="tool-toolbar tool-pager">
-      <button className="button secondary" disabled={pageNumber <= 1} onClick={() => setPageNumber((page) => page - 1)}><ArrowLeft size={17} aria-hidden="true" /> Previous</button>
+      <button type="button" data-voice-nav={'reader-previous:' + pageNumber} data-reader-page="previous"
+        className="button secondary" data-gesture disabled={pageNumber <= 1} onClick={() => changePage(pageNumber - 1)}><ArrowLeft size={17} aria-hidden="true" /> Previous</button>
       <span role="status">Page {pageNumber} of {pdf.numPages}</span>
-      <button className="button secondary" disabled={pageNumber >= pdf.numPages} onClick={() => setPageNumber((page) => page + 1)}>Next <ArrowRight size={17} aria-hidden="true" /></button>
+      <button type="button" data-voice-nav={'reader-next:' + pageNumber} data-reader-page="next"
+        className="button secondary" data-gesture disabled={pageNumber >= pdf.numPages} onClick={() => changePage(pageNumber + 1)}>Next <ArrowRight size={17} aria-hidden="true" /></button>
     </div>
-    <PdfPage key={pageNumber} pdf={pdf} number={pageNumber} speech={speech} />
+    <PdfPage key={pageNumber} pdf={pdf} number={pageNumber} speech={speech} citation={citation} savePassage={savePassage} />
   </>
 }
 
-function LocalText({ blob, speech }) {
+function LocalText({ blob, speech, citation, savePassage }) {
   const [text, setText] = useState(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     let active = true
-    blob.text().then((result) => { if (active) setText(result) }).catch(() => { if (active) setText('This text file could not be read.') })
+    blob.text().then((result) => { if (active) setText(result) }).catch(() => { if (active) setFailed(true) })
     return () => { active = false }
   }, [blob])
-  return text === null ? <p role="status">Opening file…</p> : <><ReaderSpeech text={text} {...speech} /><pre className="tool-readable">{text || 'This file is empty.'}</pre></>
+  if (failed) return <p role="status">This text file could not be read.</p>
+  return text === null ? <p role="status">Opening file…</p> : <>
+    <ReaderSpeech text={text} {...speech} />
+    <ReadingPassage text={text} empty="This file is empty." citation={citation} savePassage={savePassage} />
+  </>
 }
 
-export function Reader({ state, update, speechActive, beforeReadBack }) {
+export function Reader({ state, update, speechActive, beforeReadBack, saveToJournal, savePassage }) {
   const speech = { speechActive, beforeReadBack }
   const { records, storageError } = useLocalRecords('documents')
   const [message, setMessage] = useState('')
   const [opening, setOpening] = useState(false)
   const inputId = useId()
   const input = useRef(null)
-  const selection = state.tools?.[SOURCE]
+  const selection = state.tools?.[readerSource]
   const record = selection?.type === 'file' ? records.find((item) => item.id === selection.id) : null
   const draft = selection?.type === 'draft' ? state.drafts?.find((item) => item.id === selection.id) : null
   const sourceKey = record ? `file:${record.id}` : draft ? `draft:${draft.id}` : ''
+  const fileCitation = record && { type: 'file', id: record.id, title: record.name }
+
+  async function saveReading() {
+    if (!record || !saveToJournal) return
+    const bookmark = record.format === 'pdf' ? { page: selection.page ?? 1 } : null
+    try {
+      await saveToJournal({ kind: 'file', targetId: record.id, title: record.name, bookmark })
+      setMessage('Reading saved in Journal.')
+    } catch (error) {
+      setMessage(error.message || 'The reading could not be saved in Journal.')
+    }
+  }
 
   async function openFile(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || opening) return
-    const format = file.name.split('.').at(-1).toLowerCase()
-    if (!['txt', 'md', 'markdown', 'pdf'].includes(format) || file.size > MEBIBYTE * (format === 'pdf' ? 20 : 2)) {
-      setMessage('Choose a TXT or Markdown file up to 2 MB, or a PDF up to 20 MB.')
-      return
-    }
-    const id = newId()
     setOpening(true)
     setMessage('Saving a local copy…')
     try {
-      await storeRecord('documents', { id, name: file.name, format, blob: file, createdAt: Date.now() })
-      setTool(update, SOURCE, { type: 'file', id })
-      filesChanged('documents')
+      const [{ id }] = await importReaderFiles([file])
+      setTool(update, readerSource, { type: 'file', id })
       setMessage('')
     } catch (error) {
       setMessage(error.message || 'The file could not be saved on this device.')
@@ -203,21 +151,28 @@ export function Reader({ state, update, speechActive, beforeReadBack }) {
       <div className="tool-toolbar">
         <button className="button" onClick={() => input.current?.click()} disabled={opening}><FilePlus2 size={18} aria-hidden="true" /> Open file</button>
         <label htmlFor={inputId} className="tool-sr">Choose a local text, Markdown or PDF file</label>
-        <input id={inputId} ref={input} type="file" hidden accept=".txt,.md,.markdown,.pdf,text/plain,text/markdown,application/pdf" onChange={openFile} />
+        <input id={inputId} ref={input} type="file" hidden accept={readerFileAccept} onChange={openFile} />
         {((state.drafts?.length ?? 0) > 0 || records.length > 0) && <label className="tool-field tool-flex-field">Read from workspace
           <select value={sourceKey} onChange={(event) => {
             const [type, id] = event.target.value.split(':')
-            setTool(update, SOURCE, id ? { type, id } : null)
+            setTool(update, readerSource, id ? { type, id } : null)
           }}>
             <option value="">Choose a document</option>
             {state.drafts?.length > 0 && <optgroup label="Writing drafts">{state.drafts.map((item) => <option key={item.id} value={`draft:${item.id}`}>{item.title || 'Untitled draft'}</option>)}</optgroup>}
             {records.length > 0 && <optgroup label="Imported files">{records.map((item) => <option key={item.id} value={`file:${item.id}`}>{item.name}</option>)}</optgroup>}
           </select>
         </label>}
+        {record && saveToJournal && <button className="button secondary" data-gesture onClick={saveReading}>Save reading to Journal</button>}
       </div>
-      <p className="tool-status" role="status">{message || storageError}</p>
-      {draft && <div className="tool-section" key={draft.id}><h3>{draft.title || 'Untitled draft'}</h3><ReaderSpeech text={draft.body} {...speech} /><pre className="tool-readable">{draft.body || 'This draft is empty.'}</pre></div>}
-      {record && <div className="tool-section"><h3>{record.name}</h3>{record.format === 'pdf' ? <PdfReader key={record.id} blob={record.blob} speech={speech} /> : <LocalText key={record.id} blob={record.blob} speech={speech} />}</div>}
+      <p className="tool-status" role="status">{storageError || message || selection?.notice}</p>
+      {draft && <div className="tool-section" key={draft.id}><h3>{draft.title || 'Untitled draft'}</h3><ReaderSpeech text={draft.body} {...speech} />
+        <ReadingPassage key={draft.revision} text={draft.body} empty="This draft is empty."
+          citation={{ type: 'draft', id: draft.id, revision: draft.revision, title: draft.title || 'Untitled draft' }} savePassage={savePassage} />
+      </div>}
+      {record && <div className="tool-section"><h3>{record.name}</h3>{record.format === 'pdf' ? <PdfReader key={record.id} blob={record.blob} speech={speech}
+        citation={fileCitation} savePassage={savePassage}
+        savedPage={selection.page} changePage={page => setTool(update, readerSource, current => current?.id === record.id && current.type === 'file' ? { ...current, page } : current)} />
+        : <LocalText key={record.id} blob={record.blob} speech={speech} citation={fileCitation} savePassage={savePassage} />}</div>}
       {!record && !draft && !opening && <div className="tool-empty"><BookOpen size={28} aria-hidden="true" /><p>Open a local PDF, TXT or Markdown file.</p></div>}
     </section>
   )

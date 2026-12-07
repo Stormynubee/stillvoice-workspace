@@ -1,0 +1,49 @@
+.numbered-navigation {
+  position: fixed;
+  z-index: 36;
+  inset: 0;
+  pointer-events: none;
+}
+
+.voice-number {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding-inline: .25rem;
+  border: 2px solid #fffdf8;
+  border-radius: .48rem;
+  background: #1c493c;
+  color: #fffdf8;
+  font: 700 .8rem/1 ui-monospace, monospace;
+  box-shadow: 0 2px 8px #14252060;
+}
+
+.voice-number-list {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.voice-number-toolbar {
+  position: absolute;
+  inset: auto auto calc(var(--bar) + .65rem) .75rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .65rem;
+  max-width: calc(100% - 1.5rem);
+  padding: .45rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--surface);
+  box-shadow: 0 5px 20px #14252029;
+  pointer-events: auto;
+}
+
+.voice-number-toolbar .button { min-height: 2.75rem; }
+.voice-number-close { min-width: 2.75rem; }
+.voice-number-status { padding-inline: .3rem; color: var(--muted); font-size: .875rem; }

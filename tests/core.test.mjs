@@ -69,7 +69,9 @@ test('the timer preserves remaining time while paused and skip does not count as
 
 test('all promised apps appear once in the searchable registry', async () => {
   const { apps, searchApps } = await core();
-  assert.equal(new Set(apps.map(app => app.id)).size, 28);
+  assert.equal(new Set(apps.map(app => app.id)).size, 31);
+  assert.deepEqual(searchApps('affect').map(app => app.id), ['affect']);
+  assert.deepEqual(searchApps('terminal').map(app => app.id), ['terminal']);
   assert.deepEqual(searchApps('lab').map(app => app.id), ['lab']);
   assert.equal(searchApps('PDF')[0].id, 'reader');
 });

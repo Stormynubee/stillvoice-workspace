@@ -14,7 +14,8 @@ export default function SwitchKeyboard({ groups, media, speed, setSpeed, blocked
   const acquire = useRef(null);
   const gate = useRef(null);
   if (!gate.current) gate.current = createActivationGate();
-  const { setScanSwitch, scanSwitch, inputEnabled } = media ?? {};
+  const { setScanSwitch, scanSwitch, inputEnabled, canEnableMotion, motionPaused } = media ?? {};
+  const cameraReady = inputEnabled && canEnableMotion && !motionPaused;
 
   const currentGroup = path.reduce((parent, id) => (parent?.keys ?? groups).find(item => item.id === id), null);
   const options = currentGroup ? [...currentGroup.keys, { id: 'back', label: 'Back to groups', action: () => setPath(prev => prev.slice(0, -1)), keepPath: true }]
@@ -88,18 +89,18 @@ export default function SwitchKeyboard({ groups, media, speed, setSpeed, blocked
         <option value={600}>Fast · 0.6s</option><option value={900}>Medium · 0.9s</option>
         <option value={1300}>Slow · 1.3s</option><option value={1800}>Easy pace · 1.8s</option>
       </select></label>
-      {inputEnabled && <label>Camera direction <select value={direction} onChange={event => {
+      {cameraReady && <label>Camera direction <select value={direction} onChange={event => {
         setDirection(event.target.value);
         if (scanSwitch) setScanSwitch(event.target.value);
       }}>{switchDirections.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>}
     </div>
     <div className="actions">
       <button className="button" type="button" data-gesture onClick={active ? pause : () => start()}>{active ? 'Pause scanning' : 'Start scanning'}</button>
-      {inputEnabled && !scanSwitch && <button className="button" type="button" data-gesture onClick={() => start(direction)}>Use camera switch</button>}
+      {cameraReady && !scanSwitch && <button className="button" type="button" data-gesture onClick={() => start(direction)}>Use camera switch</button>}
       {active && <button className="button primary switch-select" type="button" data-gesture onClick={activateCurrent}>Select highlight</button>}
     </div>
-    <p className="soft">{scanSwitch ? 'Return to center, pause, then move in your chosen direction and hold briefly.' : 'Use Space, Enter, or Select highlight when the scan is running.'}</p>
-    {!inputEnabled && <p className="soft">For a camera switch, enable Hand or Face motion input in Camera first.</p>}
+    <p className="soft">{cameraReady && scanSwitch ? 'Return to center, pause, then move in your chosen direction and hold briefly.' : 'Use Space, Enter, or Select highlight when the scan is running.'}</p>
+    {!cameraReady && <p className="soft">For a camera switch, enable Hand or Face motion input in Camera first.</p>}
     <div className="gesture-groups switch-grid" aria-label={currentGroup ? currentGroup.label + ' keys' : 'Scan groups'}>
       {options.map((item, slot) => <button className="gesture-key" key={item.id} type="button" data-gesture
         aria-current={active && slot === indexInView ? 'true' : undefined} onClick={() => activate(item)}>{item.label}</button>)}

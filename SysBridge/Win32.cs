@@ -6,9 +6,12 @@ internal static class Win32
 {
     internal const uint ShowWindow = 0x0040, HideWindow = 0x0080, NoMove = 0x0002, NoSize = 0x0001;
     internal const uint NoActivate = 0x0010, NoOwnerZOrder = 0x0200, AsyncWindowPos = 0x4000, NoZOrder = 0x0004;
+    internal const uint NoSendChanging = 0x0400;
     internal const int WmHotkey = 0x0312, WmWtsSessionChange = 0x02B1, WmDisplayChange = 0x007E;
     internal const int WmApp = 0x8000;
-    internal static readonly nint HwndTopmost = -1, HwndBottom = 1;
+    internal const uint DwmExtendedFrameBounds = 9;
+    internal static readonly nint HwndTopmost = -1, HwndNotTopmost = -2, HwndBottom = 1;
+    internal static readonly nint DpiPerMonitorV2 = -4;
 
     internal delegate nint WindowProc(nint hwnd, uint message, nuint wparam, nint lparam);
     internal delegate nint KeyboardProc(int code, nuint wparam, nint lparam);
@@ -50,6 +53,9 @@ internal static class Win32
 
     [DllImport("kernel32", CharSet = CharSet.Unicode)] internal static extern nint GetModuleHandle(string? module);
     [DllImport("user32", SetLastError = true)] internal static extern bool SetProcessDpiAwarenessContext(nint context);
+    [DllImport("user32")] internal static extern nint GetThreadDpiAwarenessContext();
+    [DllImport("user32")] internal static extern bool AreDpiAwarenessContextsEqual(nint first, nint second);
+    [DllImport("user32")] internal static extern uint GetDpiForWindow(nint hwnd);
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern ushort RegisterClass(ref WindowClass windowClass);
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
     internal static extern nint CreateWindowEx(uint styleEx, string className, string title, uint style, int x, int y,
@@ -76,6 +82,7 @@ internal static class Win32
     [DllImport("user32")] internal static extern bool EnumWindows(EnumWindowProc proc, nint parameter);
     [DllImport("user32")] internal static extern bool EnumDisplayMonitors(nint dc, nint rect, EnumMonitorProc proc, nint parameter);
     [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    [DllImport("user32")] internal static extern nint MonitorFromWindow(nint hwnd, uint flags);
     [DllImport("user32")] internal static extern bool GetWindowRect(nint hwnd, out Rect rect);
     [DllImport("user32", SetLastError = true)]
     internal static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
@@ -97,6 +104,15 @@ internal static class Win32
         uint pid, uint thread, uint flags);
     [DllImport("user32")] internal static extern bool UnhookWinEvent(nint hook);
     [DllImport("dwmapi")] internal static extern int DwmGetWindowAttribute(nint hwnd, uint attribute, out uint value, uint size);
+    [DllImport("dwmapi", EntryPoint = "DwmGetWindowAttribute")]
+    internal static extern int DwmGetFrameBounds(nint hwnd, uint attribute, out Rect value, uint size);
+
+    internal static bool UsePerMonitorV2()
+    {
+        if (!AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), DpiPerMonitorV2))
+            _ = SetProcessDpiAwarenessContext(DpiPerMonitorV2);
+        return AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), DpiPerMonitorV2);
+    }
 
     internal static string WindowClassName(nint hwnd)
     {

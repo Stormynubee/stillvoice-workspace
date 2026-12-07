@@ -25,6 +25,18 @@
 .studio-list kbd { border: 1px solid var(--line); padding: 2px 4px; border-radius: 4px; white-space: nowrap; }
 .studio-content > .button { justify-self: start; }
 .studio-links { display: flex; flex-wrap: wrap; gap: 5px; }
+.guide-content { overflow-wrap: anywhere; }
+.guide-topic { gap: 14px; }
+.guide-topic > h2 { display: flex; align-items: center; gap: 9px; }
+.guide-topic > h2 svg { flex: none; color: var(--forest); }
+.guide-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; width: 100%; }
+.guide-layouts > div { padding: 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.guide-layouts h3 { margin: 0 0 5px; }
+.guide-layouts p, .guide-steps { font-size: .94em; line-height: 1.55; }
+.guide-steps { display: grid; gap: 8px; margin: 0; padding-inline-start: 24px; }
+.guide-topic details { width: 100%; border-block: 1px solid var(--line); }
+.guide-topic details > summary { min-height: 44px; padding-block: 11px; cursor: pointer; font-weight: 600; }
+.guide-topic details[open] > :not(summary) { margin-bottom: 12px; }
 .window-browser { width: min(100%, 1050px); }
 .window-browser:has(.browsing) { height: min(100%, 850px); }
 .studio-browser { display: flex; flex-direction: column; flex: 1; padding: 11px; }

@@ -16,8 +16,10 @@ test('appearance changes are returned as session overrides', () => {
   assert.deepEqual(bootProfile('tired', 'study').appearance, { largeText: true, reducedMotion: true, brightness: 88 });
 });
 
-test('steady and skip preserve the starting app and saved preferences', () => {
-  assert.deepEqual(bootProfile('steady', 'write'), { mood: 'steady', app: 'write', appearance: {} });
+test('Everyday and Gentle open their home layouts while skipping resumes the saved app', () => {
+  assert.deepEqual(bootProfile('steady', 'write'), { mood: 'steady', app: null, appearance: {} });
+  assert.equal(bootProfile('tired', 'write').app, null);
+  assert.deepEqual(bootProfile('', 'write'), { mood: '', app: 'write', appearance: {} });
   assert.deepEqual(bootProfile('', 'camera'), { mood: '', app: 'camera', appearance: {} });
-  assert.deepEqual(bootProfile('unknown', 'unknown'), { mood: '', app: 'study', appearance: {} });
+  assert.deepEqual(bootProfile('unknown', 'unknown'), { mood: '', app: null, appearance: {} });
 });

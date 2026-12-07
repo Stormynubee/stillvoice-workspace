@@ -6,6 +6,7 @@ export const apps = [
   { id: 'focus', name: 'Focus', description: 'Pomodoro, countdown and stopwatch' },
   { id: 'calculator', name: 'Calculator', description: 'Arithmetic, equations and history' },
   { id: 'camera', name: 'Camera', description: 'Webcam, face mesh and hand input' },
+  { id: 'affect', name: 'Affect Check', description: 'Local reflection from expression, pulse, voice tone, and typing rhythm' },
   { id: 'recorder', name: 'Recorder', description: 'Local audio and voice notes' },
   { id: 'stillvoice', name: 'StillVoice', description: 'Silence, meditation and calming audio' },
   { id: 'connect', name: 'Connect', description: 'Pair a phone or a second PC' },
@@ -27,6 +28,8 @@ export const apps = [
   { id: 'typing', name: 'Typing Practice', description: 'Compare typing speed and accuracy in accessible keyboards', group: 'study' },
   { id: 'about', name: 'About PC', description: 'View Windows, hardware and workspace information' },
   { id: 'browser', name: 'Browser', description: 'Search the web and open HTTPS pages' },
+  { id: 'terminal', name: 'Terminal', description: 'Run a local shell and work through course commands', group: 'study' },
+  { id: 'journal', name: 'Journal', description: 'Organize subjects and resume saved drafts and readings', group: 'study' },
 ];
 
 export function searchApps(query) {
@@ -34,8 +37,7 @@ export function searchApps(query) {
   return apps.filter(app => (app.name + ' ' + app.description).toLowerCase().includes(text));
 }
 
-export function nowDate() {
-  const date = new Date();
+export function nowDate(date = new Date()) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
@@ -124,7 +126,7 @@ export function createInitialState() {
   return {
     schema: 1,
     activeDraftId: 'history',
-    resumeApp: 'study',
+    resumeApp: null,
     drafts: [{
       id: 'history', title: 'History draft', body: 'The rain stopped.\nI finished my first draft.',
       selectionStart: 0, selectionEnd: 0, revision: 0, updatedAt: Date.now(), history: [],
@@ -133,7 +135,7 @@ export function createInitialState() {
       { id: 'history-task', title: 'Finish history draft', course: 'History', date, completed: false, draftId: 'history', checklist: [] },
       { id: 'algebra-task', title: 'Review algebra notes', course: 'Mathematics', date, completed: false, draftId: null, checklist: [] },
     ],
-    settings: { quiet: false, reducedMotion: false, largeText: false, volume: 0.35, chime: false },
+    settings: { quiet: false, reducedMotion: false, largeText: false, volume: 0.35, chime: false, wallpaper: 'paper', cameraId: '', microphoneId: '' },
     focus: defaultFocus(),
     tools: {},
   };
@@ -177,6 +179,10 @@ export function draftOf(state) {
   return state.drafts.find(draft => draft.id === state.activeDraftId) ?? null;
 }
 
+export function makeStudyTask({ title, course = '', date = nowDate(), draftId = null } = {}) {
+  return { id: globalThis.crypto.randomUUID(), title: title.trim(), course: course.trim(), date, completed: false, draftId, checklist: [] };
+}
+
 export function newDraft(state, title = 'Untitled draft') {
   const id = globalThis.crypto.randomUUID();
   return { ...state, activeDraftId: id, drafts: [...state.drafts, {
@@ -202,6 +208,14 @@ export function editDocument(state, action) {
     if (action.type === 'replace') {
       nextText = String(action.body ?? '');
       nextRange = range(nextText, action.start, action.end);
+    } else if (action.type === 'replace-range') {
+      const { target, start, end, text } = action;
+      if (!target || target.id !== draft.id || target.revision !== draft.revision ||
+          target.selectionStart !== selectionStart || target.selectionEnd !== selectionEnd ||
+          !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+          start < 0 || start > end || end > body.length || typeof text !== 'string') return state;
+      nextText = body.slice(0, start) + text + body.slice(end);
+      nextRange = range(nextText, start + text.length);
     } else {
       let start = selectionStart;
       const end = selectionEnd;

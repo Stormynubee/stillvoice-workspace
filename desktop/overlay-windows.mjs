@@ -23,11 +23,11 @@ export function showOverlaySplash() {
 
 export function createOverlay({ workspace, origin, preload, executable, sid, onFallback, onWorkspaceFocus }) {
   const display = screen.getPrimaryDisplay();
+  // BrowserWindow bounds are DIPs. SysBridge reads the HWND and sets its exact edges in physical pixels.
   const area = display.bounds;
   const height = 60;
-  const bottom = area.y + area.height;
-  const dockBounds = { x: area.x, y: Math.round(bottom - height), width: area.width, height: Math.round(height) };
-  const workspaceBounds = { ...area, height: dockBounds.y - area.y };
+  const dockBounds = { x: area.x, y: area.y + area.height - height, width: area.width, height };
+  const panelAreaHeight = dockBounds.y - area.y;
   const normalBounds = workspace.getBounds();
   const model = { panel: null, apps: [], windows: [], workspace: null, error: '', active: false };
 
@@ -37,7 +37,8 @@ export function createOverlay({ workspace, origin, preload, executable, sid, onF
     webPreferences: { session: workspace.webContents.session, preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
     ...options,
   });
-  const dock = make({ ...dockBounds, focusable: false, title: 'StillVoice dock' });
+  const dock = make({ ...dockBounds, focusable: false, thickFrame: false, hasShadow: false,
+    backgroundColor: '#f7f4ef', title: 'StillVoice dock' });
   const panel = make({ title: 'StillVoice controls' });
   let disposed = false;
   let bridge;
@@ -102,10 +103,10 @@ export function createOverlay({ workspace, origin, preload, executable, sid, onF
   function panelBounds(kind) {
     if (kind === 'lock') return area;
     const width = Math.min(kind === 'start' ? 600 : 460, area.width - 16);
-    const height = Math.min(kind === 'switcher' ? 370 : 580, workspaceBounds.height - 16);
+    const height = Math.min(kind === 'switcher' ? 370 : 580, panelAreaHeight - 16);
     const x = kind === 'start' ? area.x + 8 : kind === 'switcher'
       ? area.x + Math.round((area.width - width) / 2) : area.x + area.width - width - 8;
-    return { x, y: kind === 'switcher' ? area.y + Math.round((workspaceBounds.height - height) / 2)
+    return { x, y: kind === 'switcher' ? area.y + Math.round((panelAreaHeight - height) / 2)
       : dockBounds.y - height - 8, width, height };
   }
 
@@ -215,13 +216,22 @@ export function createOverlay({ workspace, origin, preload, executable, sid, onF
       const loaded = [dock.loadURL(origin + '/overlay.html#dock'), panel.loadURL(origin + '/overlay.html#panel')];
       await Promise.all([bridge.ready, ...loaded]);
       if (disposed || !live(workspace)) return false;
-      workspace.setBounds(workspaceBounds);
-      const handle = win => win.getNativeWindowHandle().readBigUInt64LE(0).toString();
-      await bridge.request('arm', { workspace: handle(workspace), dock: handle(dock) });
-      if (disposed) return false;
-      model.active = true;
+      workspace.setBounds(area);
+      // Electron owns visibility so Chromium paints both surfaces. SysBridge only positions the HWNDs.
+      workspace.showInactive();
       dock.showInactive();
       dock.setAlwaysOnTop(true, 'screen-saver');
+      const handle = win => win.getNativeWindowHandle().readBigUInt64LE(0).toString();
+      try {
+        await bridge.request('arm', { workspace: handle(workspace), dock: handle(dock) });
+      } catch (error) {
+        console.error('StillVoice requested dock geometry (DIPs):', JSON.stringify({
+          dock: dockBounds, display: area, scaleFactor: display.scaleFactor,
+        }));
+        throw error;
+      }
+      if (disposed) return false;
+      model.active = true;
       screen.on('display-removed', onDisplayRemoved);
       screen.on('display-metrics-changed', onDisplayChanged);
       send(workspace, 'stillvoice:overlay:active', true);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Download, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { campusOf, schoolStatus } from './core/campus.mjs';
 import { Attendance } from './attendance/Attendance.jsx';
+import { ClassRoster } from './attendance/ClassRoster.jsx';
 import { nowDate, timeLabel } from './core/workspace.mjs';
 import { csv } from './tools/tool-data.mjs';
 import { download, newId } from './tools/tool-shared.js';
@@ -126,30 +127,16 @@ export default function Campus({ app, state, update, t, formatDate, openApp, ass
       target.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [app, assignmentTarget]);
-  const [className, setClassName] = useState('');
   const [role, setRole] = useState('student');
   const [checks, setChecks] = useState({});
   const today = nowDate();
-  const students = campus.roster.filter(student => !className || student.className === className);
   const studentById = new Map(campus.roster.map(student => [student.id, student.name]));
-  const classes = [...new Set(campus.roster.map(student => student.className))].sort();
-  const classFilter = classes.length > 0 && <label className="campus-filter">{t('Class')} <select value={className} onChange={event => setClassName(event.target.value)}><option value="">{t('All classes')}</option>
-    {classes.map(name => <option key={name}>{name}</option>)}</select></label>;
   const titles = { clock: 'Clock', roster: 'Class Roster', attendance: 'Attendance', assignments: 'Assignments', timetable: 'Timetable', grades: 'Gradebook', notices: 'Noticeboard', resources: 'Resources' };
 
   return <section className="app-page campus-page" aria-label={t(titles[app])}>
     <div className="view-heading"><h1>{t(titles[app])}</h1></div>
     {app === 'clock' && <Clock campus={campus} change={change} t={t} formatDate={formatDate}/>}
-    {app === 'roster' && <>
-      <Fields t={t} fields={[field('name', 'Name'), field('className', 'Class'), field('roll', 'Roll number')]} action="Add student" save={values => {
-        if (campus.roster.some(student => student.className.toLowerCase() === values.className.toLowerCase() && student.roll.toLowerCase() === values.roll.toLowerCase())) return 'That roll number is already in this class.';
-        change(add('roster', values));
-      }}/>
-      <div className="campus-toolbar">{classFilter}<Export t={t} name="roster" rows={[[t('Name'), t('Class'), t('Roll number')], ...students.map(s => [s.name, s.className, s.roll])]}/></div>
-      <ul className="campus-list">{students.map(student => <Row key={student.id} t={t} title={student.name} detail={student.className + ' · ' + student.roll}
-        remove={() => change(remove('roster', student.id))}/>)}</ul>
-      <Empty items={students} t={t}/>
-    </>}
+    {app === 'roster' && <ClassRoster campus={campus} change={change} t={t}/>}
     {app === 'attendance' && <Attendance campus={campus} change={change} t={t} openApp={openApp}/>}
     {app === 'assignments' && <>
       <div className="segmented campus-mode" aria-label={t('Assignments')} role="group">{['student', 'teacher'].map(mode =>

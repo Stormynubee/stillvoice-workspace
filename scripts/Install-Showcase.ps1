@@ -9,11 +9,26 @@ param(
     [Parameter(ParameterSetName = 'Deploy')]
     [string]$AppDirectory,
     [Parameter(Mandatory, ParameterSetName = 'Profile')]
-    [switch]$ConfigureProfile
+    [switch]$ConfigureProfile,
+    [Parameter(Mandatory, ParameterSetName = 'Policy')]
+    [switch]$ApplyPolicy
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Showcase.Common.ps1')
 $root = Get-ShowcaseRoot
+
+if ($ApplyPolicy) {
+    if (-not (Test-ShowcaseAdministrator)) { throw 'Run ApplyPolicy in elevated 64-bit Windows PowerShell from your original account.' }
+    $manifest = Get-ShowcaseManifest
+    Assert-ShowcaseDemoTarget $manifest
+    if (-not $PSCmdlet.ShouldProcess($manifest.AccountName, 'Set the lock policy in the demo account hive')) { return }
+    Invoke-WithShowcaseUserHive $manifest.Sid {
+        param($hive)
+        Set-ShowcaseRegistryValue $hive $script:ShowcasePolicyKey 'DisableLockWorkstation' 1 DWord
+    }
+    Write-Host 'Demo lock policy applied. Run ConfigureProfile as the demo user, then sign out and back in.'
+    return
+}
 
 if ($ConfigureProfile) {
     $manifest = Get-ShowcaseManifest
@@ -26,7 +41,6 @@ if ($ConfigureProfile) {
     Set-ShowcaseRegistryValue $hive $script:ShowcaseDesktopKey 'TileWallpaper' '0'
     Set-ShowcaseRegistryValue $hive $script:ShowcaseColorsKey 'Background' '0 0 0'
     Set-ShowcaseRegistryValue $hive $script:ShowcaseExplorerKey 'HideIcons' 1 DWord
-    Set-ShowcaseRegistryValue $hive $script:ShowcasePolicyKey 'DisableLockWorkstation' 1 DWord
 
     $shell = New-Object -ComObject WScript.Shell
     foreach ($folder in @('DesktopDirectory', 'Programs')) {
@@ -132,4 +146,4 @@ $definition = @{
     Settings = $settings; Description = 'Launch StillVoice from the prepared standard demo account only.'
 }
 Register-ScheduledTask @definition -Force | Out-Null
-Write-Host "Deployment ready at $root. Sign into $AccountName and run Install-Showcase.ps1 -ConfigureProfile there."
+Write-Host "Deployment ready at $root. Sign into $AccountName once to create its profile. Run ApplyPolicy elevated from your original account, then ConfigureProfile as $AccountName."

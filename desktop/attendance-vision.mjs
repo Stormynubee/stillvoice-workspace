@@ -27,7 +27,9 @@ export async function loadAttendanceModels(modelDir) {
         name, dims: outputs[name].dims, data: outputs[name].data,
       })), { width, height, target: TARGET });
       const usable = decoded.filter(face => face.width >= width * 0.12 && face.height >= height * 0.12);
-      if (usable.length !== 1) return { faces: usable.length, embedding: null };
+      if (!decoded.length) return { faces: 0, reason: 'light', embedding: null };
+      if (usable.length > 1) return { faces: usable.length, reason: 'many', embedding: null };
+      if (!usable.length) return { faces: 0, reason: 'far', embedding: null };
       const aligned = warpFace(rgba, width, height, usable[0].landmarks);
       if (!aligned) return { faces: 1, embedding: null };
       const recognized = await loaded.recognizer.run({

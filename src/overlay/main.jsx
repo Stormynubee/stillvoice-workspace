@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Cloud, Flower2, LayoutGrid, LockKeyhole, Monitor, PanelsTopLeft, Search, Settings2, Timer, X } from 'lucide-react';
+import { Feather, LockKeyhole, Monitor, PanelsTopLeft, Search, Settings2, Timer, X } from 'lucide-react';
 import { apps, remainingMs, timeLabel } from '../core/workspace.mjs';
 import { languageInfo, localize } from '../core/shell.mjs';
 import { DateTray, DisplayControls, LanguagePicker, Notifications, SwitchToWindows } from '../SystemPanels.jsx';
 import { PowerChoices } from '../DesktopControls.jsx';
+import { AppIcon, PaperInk, PaperMark, paperPins } from '../PaperIcons.jsx';
 import '../styles.css';
 import '../desktop-controls.css';
+import '../paper.css';
 import './overlay.css';
 
 const bridge = globalThis.stillvoiceDesktop;
@@ -51,21 +53,21 @@ function Dock({ state, options, panel, act, t, formatDate }) {
       (state.preferences?.barMotion ? ' bar-motion' : '')} aria-label={t('Taskbar')}
       onContextMenu={event => { event.preventDefault(); void act('settings-page', 'taskbar-settings'); }}>
     <div className="taskbar-start">
-      <button aria-expanded={panel === 'start'} onClick={() => show('start')}><Flower2 size={23}/><span>{t('Start')}</span></button>
+      <button className="paper-start-button" aria-expanded={panel === 'start'} onClick={() => show('start')}><PaperMark size={25}/><span>{t('Start')}</span></button>
       <button aria-label={t('Window switcher')} aria-expanded={panel === 'switcher'} onClick={() => show('switcher')}><PanelsTopLeft size={20}/></button>
       {pinned.map(id => {
         const app = apps.find(item => item.id === id);
         if (!app) return null;
         return <button className="pin showcase-pin" key={id} aria-label={t(app.name)} title={t(app.name)}
           aria-current={state.app === id ? 'page' : undefined} onClick={() => act('open-app', id)}>
-          <LayoutGrid size={17}/>{options.pinLabels && <span>{t(app.name)}</span>}
+          <AppIcon id={id} size={22}/>{options.pinLabels && <span>{t(app.name)}</span>}
         </button>;
       })}
     </div>
     {['running', 'paused'].includes(state.focus?.status) && <button className="tray-timer" onClick={() => act('open-app', 'focus')}
       aria-label="Open running focus session"><Timer size={18}/>{timeLabel(remainingMs(state.focus, now), state.focus.mode === 'stopwatch')}</button>}
     <div className="taskbar-end">
-      <button onClick={() => act('cirrus')} aria-label="Cirrus"><Cloud size={21}/><span>Cirrus</span></button>
+      <button onClick={() => act('cirrus')} aria-label="Quill"><Feather size={21}/><span>Quill</span></button>
       <button aria-expanded={panel === 'quick'} aria-label={t('Quick settings')} onClick={() => show('quick')}><Settings2 size={21}/><span>{t('Quick settings')}</span></button>
       <DateTray expanded={panel === 'notices'} toggle={() => show('notices')} notices={state.notices ?? []}
         quiet={state.preferences?.dnd} t={t} formatDate={formatDate} clockVisible={options.clockVisible}/>
@@ -104,22 +106,27 @@ function Panel({ model, state, act, t, formatDate }) {
 
 function Launcher({ model, state, act, t }) {
   const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
   const filter = query.trim().toLowerCase();
   const matches = (...words) => words.some(word => word?.toLowerCase().includes(filter));
-  const internal = apps.filter(app => matches(t(app.name), app.name, app.description));
+  const pinned = !filter && !all;
+  const internal = pinned ? paperPins.map(id => apps.find(app => app.id === id)) :
+    apps.filter(app => matches(t(app.name), app.name, app.description));
   const native = model.apps.filter(app => matches(app.name));
-  const drafts = filter ? (state.drafts ?? []).filter(draft => matches(draft.title)) : [];
+  const drafts = filter ? (state.drafts ?? []).filter(draft => matches(draft.title)) :
+    pinned ? (state.drafts ?? []).slice(0, 3) : [];
   return <>
     <label className="start-search"><Search size={18}/><input autoFocus maxLength={120} value={query}
       onChange={event => setQuery(event.target.value)} aria-label={t('Search apps or drafts')} placeholder={t('Search apps or drafts')}/></label>
+    {!filter && <button className="button launcher-all" aria-pressed={all} onClick={() => setAll(!all)}>{t('All apps')}</button>}
     <div className="showcase-list">
-      {internal.length > 0 && <section><h2>{t('Workspace apps')}</h2>
-        <div className="showcase-apps">{internal.map(app => <button className="button" key={app.id} title={app.description}
-          onClick={() => act('open-app', app.id)}><LayoutGrid size={17}/>{t(app.name)}</button>)}</div></section>}
+      {internal.length > 0 && <section><h2>{t(pinned ? 'Pinned' : 'Workspace apps')}</h2>
+        <div className="showcase-apps paper-launcher-apps">{internal.map(app => <button className="button" key={app.id} title={app.description}
+          onClick={() => act('open-app', app.id)}><AppIcon id={app.id} size={30}/>{t(app.name)}</button>)}</div></section>}
       {native.length > 0 && <section><h2>{t('Windows apps')}</h2>
         <div className="showcase-apps">{native.map(app => <button className="button" key={app.id}
           onClick={() => act('launch-app', app.id)}><Monitor size={17}/>{app.name}</button>)}</div></section>}
-      {drafts.length > 0 && <section><h2>{t('Drafts')}</h2><div className="showcase-apps">{drafts.map(draft =>
+      {drafts.length > 0 && <section><h2>{t(pinned ? 'Recent' : 'Drafts')}</h2><div className="showcase-apps">{drafts.map(draft =>
         <button className="button" key={draft.id} onClick={() => act('open-draft', draft.id)}>{draft.title}</button>)}</div></section>}
       {internal.length === 0 && native.length === 0 && drafts.length === 0 && <p role="status">{t('No matches.')}</p>}
     </div>
@@ -139,7 +146,7 @@ function Switcher({ windows, act, t, first }) {
       (index + buttons.length + (event.key === 'ArrowDown' ? 1 : -1)) % buttons.length;
     buttons[next].focus();
   }}>
-    <li><button className="button" ref={first} onClick={() => act('focus')}><Flower2 size={20}/>StillVoice Workspace</button></li>
+    <li><button className="button" ref={first} onClick={() => act('focus')}><PaperMark size={25}/>StillVoice Workspace</button></li>
     {windows.map(win => <li key={win.id}><button className="button" onClick={() => act('activate-window', win.id)}
       title={win.title}><Monitor size={19}/><span>{win.title}</span>{win.minimized && <small>{t('Minimized')}</small>}</button></li>)}
   </ul>;
@@ -167,4 +174,4 @@ function Quick({ state, act, t }) {
   </div>;
 }
 
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(<><PaperInk/><App/></>);

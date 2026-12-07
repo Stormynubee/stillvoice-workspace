@@ -4,8 +4,8 @@ export { commandKey } from '../../server/workspace-input.mjs';
 export const sessionModes = [
   { id: 'focused', name: 'Focus', app: 'focus', detail: 'A single task, quieter alerts, and a focus timer.', action: 'Open Focus' },
   { id: 'overwhelmed', name: 'Reset', app: 'reset', detail: 'A quieter workspace and step-by-step grounding.', action: 'Open Reset Room' },
-  { id: 'tired', name: 'Gentle', app: 'write', detail: 'Larger text, softer brightness, and less motion.', action: 'Open Write' },
-  { id: 'steady', name: 'Everyday', app: 'study', detail: 'Your normal desktop and all your tools.', action: 'Open Study' },
+  { id: 'tired', name: 'Gentle', app: null, detail: 'A compact draft card, larger text, and less motion.', action: 'Open Gentle workspace' },
+  { id: 'steady', name: 'Everyday', app: null, detail: 'Your full desktop with today’s work and all your tools.', action: 'Open Everyday workspace' },
 ];
 
 export function webDestination(input) {

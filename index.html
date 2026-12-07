@@ -3,38 +3,47 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f7f4ef" />
-    <meta name="description" content="A quiet, accessible study workspace." />
+    <meta name="theme-color" content="#fbf2e3" />
+    <meta name="description" content="A quiet, accessible study workspace. Founded by Hansraj Tiwari." />
+    <meta name="author" content="Hansraj Tiwari" />
     <title>StillVoice Workspace</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="manifest" href="/phone.webmanifest" />
     <link rel="stylesheet" href="/src/splash.css" />
+    <link rel="preload" href="/checkin-paper-art.png" as="image" />
+    <link rel="preload" href="/paper-app-icons.png" as="image" />
   </head>
   <body>
     <div id="root" inert></div>
     <section class="startup boot-loading" id="startup" aria-label="StillVoice is starting">
       <div class="boot-prelude" id="boot-prelude" aria-label="StillVoice is starting">
         <div class="boot-prelude-center">
-          <img src="/mark.svg" alt="" width="72" height="72">
-          <p class="boot-wordmark">StillVoice Workspace</p>
-          <span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="boot-loading-bar" aria-hidden="true"></span>
-          <p class="boot-prelude-status" data-boot-label role="status">Starting workspace…</p>
+          <img class="boot-emblem" src="/boot-enso.png" alt="" width="176" height="176">
+          <p class="boot-wordmark">StillVoice</p>
+          <div class="boot-breath-cue" aria-hidden="true">
+            <span data-boot-label>Breathe in</span>
+            <span data-boot-label>Breathe out</span>
+          </div>
           <button type="button" id="boot-reveal" data-boot-label>Continue to check-in</button>
         </div>
-        <p class="boot-byline">Created by <strong>Hansraj Tiwari</strong> <span class="boot-version" data-app-version></span></p>
+        <footer class="boot-prelude-footer">
+          <p class="boot-prelude-status" data-boot-label role="status">Starting workspace…</p>
+          <p class="boot-byline">Founded by <strong>Hansraj Tiwari</strong></p>
+          <p class="boot-version" data-app-version></p>
+        </footer>
       </div>
       <header class="startup-header">
-        <div class="startup-title"><img src="/mark.svg" alt="" width="26" height="26" /> StillVoice Workspace</div>
+        <div class="startup-title"><img src="/boot-enso.png" alt="" width="46" height="46" /> StillVoice</div>
         <button id="skip-motion" type="button">Pause animation</button>
       </header>
       <div class="startup-content">
         <div class="startup-visual" aria-hidden="true">
-          <div class="breath-visual">
-            <div class="breath-rings"><i></i><i></i><i></i><i></i><b></b></div>
-            <svg width="42" height="24" viewBox="0 0 42 24" class="breath-mark"><path d="M2 12c6 0 6-6 12-6s7 12 13 12 7-6 13-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="mood-illustration">
+            <div class="mood-art" data-art="focused"></div>
+            <div class="mood-art" data-art="overwhelmed"></div>
+            <div class="mood-art" data-art="tired"></div>
+            <div class="mood-art" data-art="steady"></div>
           </div>
-          <div class="breath-word"><span>Breathe in</span><span>Breathe out</span></div>
           <p class="breath-note">At your own pace</p>
         </div>
         <form class="startup-checkin" id="startup-checkin" autocomplete="off">
@@ -45,28 +54,28 @@
             <label class="startup-mood" data-mood="focused">
               <input type="radio" name="mood" value="focused" aria-labelledby="mood-focused" aria-describedby="mood-focused-detail">
               <span class="mood-content">
-                <span class="mood-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></span>
+                <span class="mood-icon" aria-hidden="true"></span>
                 <span class="mood-text"><strong id="mood-focused">Focused</strong><small id="mood-focused-detail">Make room for one task</small></span>
               </span>
             </label>
             <label class="startup-mood" data-mood="overwhelmed">
               <input type="radio" name="mood" value="overwhelmed" aria-labelledby="mood-overwhelmed" aria-describedby="mood-overwhelmed-detail">
               <span class="mood-content">
-                <span class="mood-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 8c3.1 0 3.1-2.5 6.2-2.5S12.3 8 15.5 8H21M3 13c3.1 0 3.1-2.5 6.2-2.5s3.1 2.5 6.3 2.5H21M3 18h18"/></svg></span>
+                <span class="mood-icon" aria-hidden="true"></span>
                 <span class="mood-text"><strong id="mood-overwhelmed">Overwhelmed</strong><small id="mood-overwhelmed-detail">Give yourself a quieter start</small></span>
               </span>
             </label>
             <label class="startup-mood" data-mood="tired">
               <input type="radio" name="mood" value="tired" aria-labelledby="mood-tired" aria-describedby="mood-tired-detail">
               <span class="mood-content">
-                <span class="mood-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M19.8 15.3A8.3 8.3 0 0 1 8.7 4.2a8.5 8.5 0 1 0 11.1 11.1Z"/><path d="M17.5 4v5M15 6.5h5" stroke-linecap="round"/></svg></span>
+                <span class="mood-icon" aria-hidden="true"></span>
                 <span class="mood-text"><strong id="mood-tired">Tired</strong><small id="mood-tired-detail">Larger text, less motion</small></span>
               </span>
             </label>
             <label class="startup-mood" data-mood="steady">
               <input type="radio" name="mood" value="steady" aria-labelledby="mood-steady" aria-describedby="mood-steady-detail">
               <span class="mood-content">
-                <span class="mood-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.3 15a8.7 8.7 0 0 1 17.4 0M3 19h18M12 3v2M4.5 6.5 6 8m13.5-1.5L18 8"/></svg></span>
+                <span class="mood-icon" aria-hidden="true"></span>
                 <span class="mood-text"><strong id="mood-steady">Steady</strong><small id="mood-steady-detail">Open your usual workspace</small></span>
               </span>
             </label>
@@ -82,7 +91,8 @@
         </form>
       </div>
       <footer class="startup-foot">
-        <p class="startup-credit">Created by <strong>Hansraj Tiwari</strong></p>
+        <p class="startup-credit">Founded by <strong>Hansraj Tiwari</strong></p>
+        <p class="boot-version" data-app-version></p>
       </footer>
     </section>
     <script type="module" src="/src/bootstrap.js"></script>

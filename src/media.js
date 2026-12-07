@@ -111,7 +111,7 @@ export function useSound(volume) {
   return { selected, active, message, select: item => { stop(); setMessage(''); setSelected(item); }, play, stop };
 }
 
-async function toWav(blob) {
+export async function toWav(blob) {
   const decoder = new AudioContext();
   let audio;
   try {
@@ -137,7 +137,7 @@ async function toWav(blob) {
   return buffer;
 }
 
-export function useDictation({ stopAudio, edit, getDraft, recorderActive, microphoneId }) {
+export function useDictation({ stopAudio, edit, getDraft, recorderActive, microphoneId, microphoneLease }) {
   const [active, setActive] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [message, setMessage] = useState('');
@@ -148,6 +148,8 @@ export function useDictation({ stopAudio, edit, getDraft, recorderActive, microp
     if (operation.recorder?.state === 'recording') operation.recorder.stop();
     operation.stream?.getTracks().forEach(track => track.stop());
     operation.engine?.stop();
+    operation.releaseMic?.();
+    operation.releaseMic = null;
     setActive(false);
   }, []);
   const discard = useCallback(() => {
@@ -163,14 +165,22 @@ export function useDictation({ stopAudio, edit, getDraft, recorderActive, microp
     if (recorderActive) { setMessage('Finish the recording before dictating.'); return; }
     if (!getDraft()) return;
     discard();
-    stopAudio();
     const op = current.current;
+    const releaseMic = microphoneLease.acquire('dictation');
+    if (!releaseMic) {
+      setMessage('Finish the current microphone activity before dictating.');
+      return;
+    }
+    op.releaseMic = releaseMic;
+    stopAudio();
     const epoch = op.epoch;
     const target = getDraft();
     op.target = { id: target.id, revision: target.revision, start: target.selectionStart, end: target.selectionEnd };
     const bridge = globalThis.stillvoiceDesktop;
+    let captureStarted = false;
     try {
       if (bridge?.transcribe && await bridge.speechAvailable()) {
+        if (epoch !== op.epoch) return;
         const stream = await navigator.mediaDevices.getUserMedia({
           video: false, audio: microphoneId ? { deviceId: { exact: microphoneId } } : true,
         });
@@ -182,6 +192,7 @@ export function useDictation({ stopAudio, edit, getDraft, recorderActive, microp
         recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
         recorder.onstop = async () => {
           stream.getTracks().forEach(track => track.stop());
+          releaseMic();
           if (epoch !== op.epoch) return;
           op.recorder = null; op.stream = null;
           setActive(false);
@@ -197,6 +208,7 @@ export function useDictation({ stopAudio, edit, getDraft, recorderActive, microp
           }
         };
         recorder.start();
+        captureStarted = true;
         op.timer = setTimeout(stop, 20_000);
         setActive(true); setMessage('Listening on this PC. Stop when you finish.');
         return;
@@ -222,7 +234,10 @@ export function useDictation({ stopAudio, edit, getDraft, recorderActive, microp
       engine.lang = language;
       engine.onstart = () => { if (epoch === op.epoch) setActive(true); };
       engine.onerror = () => { if (epoch === op.epoch) setMessage('The microphone could not recognize speech.'); };
-      engine.onend = () => { if (epoch === op.epoch) { op.engine = null; setActive(false); } };
+      engine.onend = () => {
+        releaseMic();
+        if (epoch === op.epoch) { op.engine = null; setActive(false); }
+      };
       engine.onresult = event => {
         if (epoch !== op.epoch) return;
         setTranscript(event.results[0][0].transcript);
@@ -230,10 +245,15 @@ export function useDictation({ stopAudio, edit, getDraft, recorderActive, microp
       };
       op.engine = engine;
       engine.start();
+      captureStarted = true;
       setMessage('Starting on-device dictation…');
     } catch (error) {
-      stop();
-      if (epoch === op.epoch) setMessage(error.name === 'NotAllowedError' ? 'Microphone permission was declined.' : 'The microphone is unavailable.');
+      if (epoch === op.epoch) {
+        stop();
+        setMessage(error.name === 'NotAllowedError' ? 'Microphone permission was declined.' : 'The microphone is unavailable.');
+      }
+    } finally {
+      if (!captureStarted) releaseMic();
     }
   }
   function apply() {
@@ -241,11 +261,12 @@ export function useDictation({ stopAudio, edit, getDraft, recorderActive, microp
     const live = getDraft();
     if (!original || !live || live.id !== original.id || live.revision !== original.revision) {
       setMessage('The draft changed. Keep the transcript for copying or dictate again.');
-      return;
+      return false;
     }
     edit({ type: 'select', start: original.start, end: original.end });
     edit({ type: 'insert', text: transcript });
     discard();
+    return true;
   }
   return { active, transcript, setTranscript, message, start, stop, apply, discard };
 }

@@ -12,7 +12,7 @@ const PCM_FORMAT = 1;
 const SAMPLE_RATE = 16_000;
 const MAX_RUNNING_MS = 28_000;
 const cli = promisify(execFile);
-const setUpMessage = 'Offline dictation files are missing. Use the Windows build that includes the speech engine and model.';
+const setUpMessage = 'Offline dictation files are missing. Use a StillVoice build that includes the speech engine and model.';
 const invalidWave = 'Offline dictation needs a complete 16 kHz mono PCM WAV recording.';
 
 export function validateWave(value) {
@@ -74,8 +74,14 @@ async function removeRecordingInput(path) {
   }
 }
 
-export function createSpeechService({ resourceDir, tempRoot = tmpdir(), launch = cli, installed = isFile } = {}) {
-  const executable = join(resourceDir, 'whisper-cli.exe');
+export function speechResources({ packaged, appPath, resourcesPath, platform = process.platform, arch = process.arch }) {
+  if (packaged) return join(resourcesPath, 'whisper');
+  return platform === 'win32' ? join(appPath, 'resources', 'whisper')
+    : join(appPath, 'out', 'portable-speech', platform + '-' + arch, 'whisper');
+}
+
+export function createSpeechService({ resourceDir, platform = process.platform, tempRoot = tmpdir(), launch = cli, installed = isFile } = {}) {
+  const executable = join(resourceDir, platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli');
   const defaultModel = join(resourceDir, 'ggml-tiny.en.bin');
   const enhancedModel = discordSpeechModelPath();
   let job = null;

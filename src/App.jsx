@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AudioLines, Bell, BookOpen, Calculator, CalendarDays, Camera as CameraIcon, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck, ClipboardList, Clock3, Cloud,
-  FileText, Flower2, Folder, GraduationCap, Headphones, Layers, Library, Maximize, Mic, Minus, MonitorSmartphone,
-  Compass, Globe, Image, LockKeyhole, Monitor, Pencil, RotateCcw, Search, Settings2, Square, Timer, Users, X,
+  AudioLines, Camera as CameraIcon, Check, ChevronDown, ChevronRight, ChevronUp, Clock3, Feather,
+  FileText, Flower2, Maximize, Mic, Minus, MonitorSmartphone,
+  Compass, Image, LockKeyhole, Monitor, RotateCcw, Search, Settings2, Square, Timer, X,
 } from 'lucide-react';
 import { apps, createInitialState, draftOf, editDocument, focusAction, newDraft, normalizeState, nowDate, remainingMs, timeLabel } from './core/workspace.mjs';
 import { bootProfile } from './core/boot-profile.mjs';
@@ -15,27 +15,41 @@ import { ContextMenu, Personalization, PowerChoices, PowerScreen, useCustomWallp
 import Studio, { DirectionPad, WorkspaceBrowser } from './Studio.jsx';
 import { Focus, StillVoice, Study, Write } from './Student.jsx';
 import { useDictation, useSound } from './media.js';
+import { createInputRouter } from './core/input-router.mjs';
+import { voiceCommand } from './core/voice-commands.mjs';
+import { viewVoiceActions } from './core/voice-navigation.mjs';
+import { applyDraftBookmark, draftBookmark, journalSubjectNamed } from './core/journal.mjs';
+import { citationOf, createCitedItem, readerSourceFor } from './core/citation.mjs';
+import { activeRecovery, profileAddress, workspaceKey } from './core/profile-scope.mjs';
+import { useJournal } from './tools/useJournal.js';
+import { findRecord } from './tools/tool-shared.js';
+import { createMicrophoneLease } from './voice/microphone-lease.mjs';
+import { useVoiceInput } from './voice/useVoiceInput.js';
+import { NumberedNavigation, useNumberedNavigation } from './voice/NumberedNavigation.jsx';
 import { useCamera } from './camera/useCamera.js';
+import { useAffectChecker } from './affect/useAffectChecker.js';
+import MicrophonePicker from './voice/MicrophonePicker.jsx';
+import { usePrivateCheckIn } from './support/usePrivateCheckIn.js';
+import PrivateCheckIn from './support/PrivateCheckIn.jsx';
 import { version } from '../package.json';
 import GestureKeyboard from './camera/GestureKeyboard.jsx';
 import TypingPractice from './camera/TypingPractice.jsx';
+import VisualCalibration from './camera/VisualCalibration.jsx';
 import { Connect, usePairing } from './connect/index.jsx';
+import { StudyBridgeControls } from './connect/StudyBridge.jsx';
+import { useStudyBridge } from './connect/useStudyBridge.jsx';
+import { AppIcon, PaperMark, paperPins } from './PaperIcons.jsx';
+import WorkspaceHome from './WorkspaceHome.jsx';
 import './campus.css';
 import './desktop-controls.css';
 
 const Camera = lazy(() => import('./camera/Camera.jsx'));
+const AffectChecker = lazy(() => import('./affect/AffectChecker.jsx'));
 const Tools = lazy(() => import('./tools/Tools.jsx'));
 const Campus = lazy(() => import('./Campus.jsx'));
-const STORE_KEY = 'stillvoice.workspace.v1';
-const icons = {
-  study: BookOpen, write: Pencil, files: Folder, reader: BookOpen, focus: Timer, calculator: Calculator,
-  camera: CameraIcon, recorder: AudioLines, stillvoice: Headphones, connect: MonitorSmartphone,
-  settings: Settings2, flashcards: Layers, whiteboard: Square, lab: ClipboardList,
-  clock: Clock3, roster: Users, attendance: ClipboardCheck, assignments: ClipboardList,
-  timetable: CalendarDays, grades: GraduationCap, notices: Bell, resources: Library,
-  modes: Compass, reset: Flower2, guide: BookOpen, about: Monitor, browser: Globe, typing: Pencil,
-};
-const tools = new Set(['files', 'reader', 'calculator', 'recorder', 'flashcards', 'whiteboard', 'lab']);
+const WorkspaceBackup = lazy(() => import('./tools/WorkspaceBackup.jsx'));
+const STORE_KEY = workspaceKey(activeRecovery?.id);
+const tools = new Set(['files', 'reader', 'calculator', 'recorder', 'flashcards', 'whiteboard', 'lab', 'terminal', 'journal']);
 const campusApps = new Set(['clock', 'roster', 'attendance', 'assignments', 'timetable', 'grades', 'notices', 'resources']);
 const studioApps = new Set(['modes', 'reset', 'guide', 'about']);
 
@@ -47,14 +61,11 @@ function initial() {
   }
 }
 
-function AppIcon({ id, size = 21 }) {
-  const Icon = icons[id] ?? FileText;
-  return <Icon size={size} strokeWidth={1.7} aria-hidden/>;
-}
-
-function scrollWindow(event, direction) {
-  const panel = event.currentTarget.closest('.caption')?.nextElementSibling;
-  panel?.scrollBy({ top: direction * Math.max(100, panel.clientHeight * 0.66), behavior: 'instant' });
+function scrollPanel(panel, direction) {
+  if (!panel) return false;
+  const before = panel.scrollTop;
+  panel.scrollBy({ top: direction * Math.max(100, panel.clientHeight * 0.66), behavior: 'instant' });
+  return panel.scrollTop !== before;
 }
 
 function useSnapshotClock(running) {
@@ -75,56 +86,42 @@ function useSnapshotClock(running) {
   return now;
 }
 
-function MicrophonePicker({ id, onChange, active }) {
-  const [mics, setMics] = useState([]);
-  useEffect(() => {
-    const devices = navigator.mediaDevices;
-    if (!devices?.enumerateDevices) return;
-    let mounted = true;
-    const refresh = () => void devices.enumerateDevices().then(all => {
-      if (mounted) setMics(all.filter(device => device.kind === 'audioinput' && device.deviceId && device.deviceId !== 'default'));
-    }).catch(() => {});
-    refresh();
-    devices.addEventListener('devicechange', refresh);
-    return () => { mounted = false; devices.removeEventListener('devicechange', refresh); };
-  }, [active]);
-  return <label>Microphone source<select value={mics.some(mic => mic.deviceId === id) ? id : ''} onChange={e => onChange(e.target.value)} disabled={active}>
-    <option value="">System default</option>
-    {mics.map((mic, index) => <option value={mic.deviceId} key={mic.deviceId}>{mic.label || 'Microphone ' + (index + 1)}</option>)}
-  </select></label>;
-}
-
 function StartMenu({ openApp, state, onDraft, runPower, t }) {
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState('study');
+  const [group, setGroup] = useState('pinned');
   const filter = query.trim().toLowerCase();
   const entries = apps.filter(app => filter
     ? (t(app.name) + ' ' + app.name + ' ' + app.description).toLowerCase().includes(filter)
-    : group === 'all' || app.group === group);
+    : group === 'all' || (group === 'pinned' ? paperPins.includes(app.id) : app.group === group));
   const priority = ['flashcards', 'whiteboard', 'lab', 'study', 'write', 'reader'];
   if (group === 'study' && !filter) entries.sort((a, b) => priority.indexOf(a.id) - priority.indexOf(b.id));
-  const drafts = filter ? state.drafts.filter(draft => draft.title.toLowerCase().includes(filter)) : [];
+  if (group === 'pinned' && !filter) entries.sort((a, b) => paperPins.indexOf(a.id) - paperPins.indexOf(b.id));
+  const drafts = filter ? state.drafts.filter(draft => draft.title.toLowerCase().includes(filter))
+    : group === 'pinned' ? [...state.drafts].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).slice(0, 3) : [];
   return <section className="flyout start-menu" aria-label="Start menu">
+    <h2 className="launcher-title">{t('Start')}</h2>
     <label className="start-search"><Search size={18}/><input autoFocus placeholder={t('Search apps or drafts')} aria-label={t('Search apps or drafts')} value={query} onChange={e => setQuery(e.target.value)}/></label>
-    <div className="segmented">{[['study', 'Study tools'], ['school', 'School tools'], ['all', 'All apps']].map(([id, name]) =>
+    <div className="segmented launcher-tabs">{[['pinned', 'Pinned'], ['study', 'Study tools'], ['school', 'School tools'], ['all', 'All apps']].map(([id, name]) =>
       <button key={id} data-gesture aria-pressed={group === id} onClick={() => setGroup(id)}>{t(name)}</button>)}</div>
-    <div className="start-grid">{entries.map(app => <button key={app.id} title={app.description} onClick={() => openApp(app.id)} data-gesture>
-      <AppIcon id={app.id} size={28}/><span>{t(app.name)}</span>
+    {group === 'pinned' && !filter && <h3 className="launcher-section-title">{t('Pinned')}</h3>}
+    <div className="start-grid">{entries.map(app => <button type="button" data-voice-nav={'start:' + app.id} key={app.id} title={app.description} onClick={() => openApp(app.id)} data-gesture>
+      <AppIcon id={app.id} size={40}/><span>{t(app.name)}</span>
     </button>)}</div>
-    {drafts.map(draft => <button className="button draft-result" key={draft.id} data-gesture onClick={() => onDraft(draft.id)}><FileText size={17}/>{draft.title}<ChevronRight size={16}/></button>)}
+    {drafts.length > 0 && <h3 className="launcher-section-title">{t(filter ? 'Drafts' : 'Recent')}</h3>}
+    {drafts.map(draft => <button type="button" data-voice-nav={'start-draft:' + draft.id} className="button draft-result" key={draft.id} data-gesture onClick={() => onDraft(draft.id)}><FileText size={17}/>{draft.title}<ChevronRight size={16}/></button>)}
     {!entries.length && !drafts.length && <p className="soft">No matches.</p>}
       <PowerChoices run={runPower} t={t}/>
   </section>;
 }
 
-function Cirrus({ state, draft, close, onRequest, request, proposal, apply, t }) {
+function Quill({ state, draft, close, onRequest, request, proposal, apply, t }) {
   const [command, setCommand] = useState('');
-  return <aside className="cirrus-panel" aria-label={t('Cirrus companion')}>
-    <div className="cirrus-heading"><Cloud size={22}/><strong>Cirrus</strong><button className="button icon-button" data-gesture aria-label="Close Cirrus" onClick={close}><X size={19}/></button></div>
+  return <aside className="assistant-panel" aria-label={t('Quill companion')}>
+    <div className="assistant-heading"><Feather size={22} aria-hidden="true"/><strong>Quill</strong><button className="button icon-button" data-gesture aria-label={t('Close Quill')} onClick={close}><X size={19}/></button></div>
     <small>{t('Ready offline')}</small>
-    <div className="cirrus-actions">{['Help me plan', 'Read this back', 'Take a break', 'Show my deadlines', 'Open attendance'].map(action => <button className="button" data-gesture key={action} onClick={() => onRequest(action)}>{t(action)}</button>)}</div>
-    <form className="inside-form" onSubmit={event => { event.preventDefault(); if (command.trim()) { onRequest(command); setCommand(''); } }}><label>{t('Ask Cirrus')}<input maxLength={180} value={command} onChange={e => setCommand(e.target.value)} placeholder={t('Open Reader')}/></label><button className="button primary" data-gesture>{t('Send')}</button></form>
-    {request && <p className="cirrus-note" role="status">{request}</p>}
+    <div className="assistant-actions">{['Help me plan', 'Read this back', 'Take a break', 'Show my deadlines', 'Open attendance'].map(action => <button className="button" data-gesture key={action} onClick={() => onRequest(action)}>{t(action)}</button>)}</div>
+    <form className="inside-form" onSubmit={event => { event.preventDefault(); if (command.trim()) { onRequest(command); setCommand(''); } }}><label>{t('Ask Quill')}<input maxLength={180} value={command} onChange={e => setCommand(e.target.value)} placeholder={t('Open Reader')}/></label><button className="button primary" data-gesture>{t('Send')}</button></form>
+    {request && <p className="assistant-note" role="status">{request}</p>}
     {proposal?.type === 'task' && <div className="proposal"><ul>{proposal.steps.map(step => <li key={step}>{step}</li>)}</ul><button className="button" data-gesture onClick={apply}>Add to assignment</button></div>}
     {proposal?.type === 'edit' && <div className="proposal"><p><strong>Before</strong> {proposal.before}</p><p><strong>After</strong> {proposal.after}</p><button className="button primary" data-gesture onClick={apply}>Apply to draft</button></div>}
     {proposal?.type === 'card' && <div className="proposal"><p><strong>Prompt</strong> {proposal.front}</p><p><strong>Answer</strong> {proposal.back}</p><button className="button primary" data-gesture onClick={apply}>Save to Flashcards</button></div>}
@@ -134,6 +131,8 @@ function Cirrus({ state, draft, close, onRequest, request, proposal, apply, t })
 
 export default function App({ mood }) {
   const [state, setState] = useState(initial);
+  const journal = useJournal();
+  const activeSubject = journal.data?.subjects.find(subject => subject.id === journal.data.activeSubjectId);
   const [overlayActive, setOverlayActive] = useState(false);
   const overlayAction = useRef(null);
   const stateRef = useRef(state);
@@ -151,30 +150,63 @@ export default function App({ mood }) {
   const t = label => localize(locale.id, label);
   const formatDate = (date, options) => new Intl.DateTimeFormat(locale.locale, options).format(date);
   const [app, setApp] = useState(startup.app);
+  const [runningApps, setRunningApps] = useState(() => startup.app ? [startup.app] : []);
   const appRef = useRef(app);
+  const runningRef = useRef(runningApps);
+  const desktopRoot = useRef(null);
+  const appPanel = useRef(null);
+  const explorerFolder = useRef(null);
+  const tray = useRef(null);
+  const appHistory = useRef([]);
+  const navigationRevision = useRef(0);
+  const [assignmentTarget, setAssignmentTarget] = useState(null);
+  const [passageStatus, setPassageStatus] = useState('');
+  const terminalOrigin = useRef('study');
   const [popup, setPopup] = useState(null);
   const [power, setPower] = useState('awake');
   const [contextMenu, setContextMenu] = useState(null);
   const [settingsTarget, setSettingsTarget] = useState(null);
-  const [cirrus, setCirrus] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [recorderActive, setRecorderActive] = useState(false);
-  const [cirrusMessage, setCirrusMessage] = useState('');
+  const [terminalMic, setTerminalMic] = useState(false);
+  const [numberFollowUp, setNumberFollowUp] = useState(null);
+  const [microphoneLease] = useState(createMicrophoneLease);
+  const [assistantMessage, setAssistantMessage] = useState('');
   const [proposal, setProposal] = useState(null);
   const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement));
   const [today, setToday] = useState(nowDate);
   const breakOrigin = useRef(startup.app === 'stillvoice' ? state.resumeApp : state.breakOrigin || 'study');
-  const media = useCamera();
+  const media = useCamera([app, power, popup, assistantOpen, focusLocked, Boolean(contextMenu), state.activeDraftId].join('|'),
+    state.settings.motionDwell, state.settings.cameraId, value => settings('cameraId', value));
+  const cancelVisualCalibration = media.visual.cancel;
+  useEffect(() => cancelVisualCalibration, [app, power, cancelVisualCalibration]);
   const sound = useSound(state.settings.volume);
   const now = useSnapshotClock(state.focus.status === 'running');
-  const update = useCallback(next => {
+  useEffect(() => {
+    const bar = tray.current;
+    const desktop = desktopRoot.current;
+    if (!desktop || !bar) return;
+    const updateInset = () => desktop.style.setProperty('--shell-bar-inset', bar.offsetHeight + 'px');
+    const observer = new ResizeObserver(updateInset);
+    updateInset();
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      desktop.style.removeProperty('--shell-bar-inset');
+    };
+  }, [overlayActive, media.air]);
+  const update = useCallback((next, requireSave = false) => {
     const value = typeof next === 'function' ? next(stateRef.current) : next;
     if (value !== stateRef.current) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(value)); setSaveFailed(false); }
+      catch {
+        setSaveFailed(true);
+        if (requireSave) throw new Error('Local storage is full or unavailable. Keep this passage open and try again.');
+      }
       stateRef.current = value;
       setState(value);
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(value)); setSaveFailed(false); }
-      catch { setSaveFailed(true); }
     }
     return value;
   }, []);
@@ -236,20 +268,75 @@ export default function App({ mood }) {
     update(previous => ({ ...previous, settings: { ...previous.settings, [key]: value } }));
   }
   const currentDraft = draftOf(state);
+  const numberScope = JSON.stringify([power, app, popup === 'quick' ? null : popup, assistantOpen, focusLocked,
+    maximized, currentDraft?.id, activeSubject?.id, Boolean(contextMenu), locale.id]);
+  const numbers = useNumberedNavigation(numberScope, desktopRoot);
+  const voiceScope = JSON.stringify([numberScope, popup]);
+  const voiceContext = useRef({ scope: '', viewVersion: 0 });
+  if (voiceContext.current.scope !== voiceScope) {
+    voiceContext.current = { scope: voiceScope, viewVersion: voiceContext.current.viewVersion + 1 };
+  }
+  const dispatchVoice = useRef(null);
+  dispatchVoice.current = applyVoiceAction;
+  const [inputRouter] = useState(() => createInputRouter({
+    getTarget: () => {
+      if (document.hidden || !document.hasFocus()) return null;
+      const draft = appRef.current === 'write' ? draftOf(stateRef.current) : null;
+      return {
+        viewId: appRef.current, viewVersion: voiceContext.current.viewVersion, numberGeneration: numbers.navigation.generation,
+        draftId: draft?.id, revision: draft?.revision, start: draft?.selectionStart, end: draft?.selectionEnd,
+      };
+    },
+    dispatch: action => dispatchVoice.current(action),
+  }));
+  const affectVoice = useRef(false);
+  const voice = useVoiceInput({
+    router: inputRouter, scope: voiceScope, microphoneId: state.settings.microphoneId, microphoneLease,
+    canStart: () => power === 'awake' && !recorderActive && !dictation.active && !affectVoice.current,
+    canHear: () => power === 'awake' && !document.hidden && document.hasFocus() &&
+      !document.activeElement?.matches('input[type="password"]') && !sound.active &&
+      !globalThis.speechSynthesis?.speaking && !globalThis.speechSynthesis?.pending &&
+      [...document.querySelectorAll('audio')].every(player => player.paused || player.ended),
+    beforeCapture: () => {
+      sound.stop();
+      document.querySelectorAll('audio').forEach(player => player.pause());
+    },
+  });
+  useEffect(() => {
+    if (numberFollowUp === null || voice.busy) return;
+    setNumberFollowUp(null);
+    void voice.startSelection(() => numberFollowUp === numbers.navigation.generation);
+  }, [numberFollowUp, numbers.navigation, voice.busy, voice.startSelection]);
   const dictation = useDictation({
     stopAudio: sound.stop, edit, getDraft: () => draftOf(stateRef.current),
-    recorderActive, microphoneId: state.settings.microphoneId,
+    recorderActive, microphoneId: state.settings.microphoneId, microphoneLease,
   });
-  const micOn = dictation.active || recorderActive;
+  const privateCheckIn = usePrivateCheckIn({
+    app, timer: state.focus, clock: now, awake: power === 'awake', locked: focusLocked,
+    blocked: Boolean(popup || contextMenu || assistantOpen || media.visual.view),
+    quiet: Boolean(appearance.quiet || preferences.dnd),
+    voiceActive: Boolean(dictation.active || voice.busy),
+    draftId: state.activeDraftId,
+  });
+  const affect = useAffectChecker({
+    media, app, awake: power === 'awake', locked: focusLocked,
+    microphoneId: state.settings.microphoneId, microphoneLease,
+    recoveryId: activeRecovery?.id,
+  });
+  affectVoice.current = affect.toggles.voiceTone && !affect.voiceBlocked;
+  const micOn = dictation.active || recorderActive || terminalMic || voice.micOn || (affect.toggles.voiceTone && !affect.voiceBlocked);
   function stopMic() {
-    if (dictation.active) dictation.stop();
-    else if (recorderActive) globalThis.dispatchEvent(new Event('stillvoice:stop-microphone'));
+    if (voice.busy) voice.cancel();
+    else if (dictation.active) dictation.stop();
+    else if (recorderActive || terminalMic) globalThis.dispatchEvent(new Event('stillvoice:stop-microphone'));
+    else if (affect.toggles.voiceTone) affect.setToggle('voiceTone', false);
     else dictation.discard();
   }
   function runPower(mode) {
     if (power !== 'awake') return;
     setPopup(null);
     setContextMenu(null);
+    voice.cancel();
     sound.stop();
     globalThis.speechSynthesis?.cancel();
     dictation.discard();
@@ -306,7 +393,7 @@ export default function App({ mood }) {
     if (power !== 'awake') return;
     if (app === 'guide') { setLastDirection(action); return; }
     if (action === 'left') setPopup(current => current === 'start' ? null : 'start');
-    if (action === 'right') { setPopup(null); setCirrus(current => !current); }
+    if (action === 'right') { setPopup(null); setAssistantOpen(current => !current); }
     if (action === 'up' || action === 'down') {
       const pane = document.querySelector('.app-window > .caption')?.nextElementSibling;
       pane?.scrollBy({ top: (action === 'up' ? -1 : 1) * Math.max(100, pane.clientHeight * .6) });
@@ -354,23 +441,156 @@ export default function App({ mood }) {
       removeEventListener('stillvoice:direction', motion);
     };
   }, [app, power, focusLocked, media.air, media.setAir]);
-  function openApp(id) {
+  function openApp(id, recordHistory = true) {
     if (id && !apps.some(item => item.id === id)) return;
+    if (recordHistory && id !== appRef.current) {
+      const history = appHistory.current;
+      history.push(appRef.current);
+      if (history.length > 20) history.shift();
+    }
+    navigationRevision.current += 1;
+    setPassageStatus('');
+    if (id !== 'assignments') setAssignmentTarget(null);
+    if (id === 'terminal' && appRef.current !== 'terminal') terminalOrigin.current = appRef.current || 'study';
     if ((id === 'write' || id === 'typing') && media.air) media.setAir(false);
     if (appRef.current === 'write' && id !== 'write') dictation.discard();
     if (appRef.current === 'recorder' && id !== 'recorder' && recorderActive) stopMic();
     appRef.current = id;
     setApp(id);
+    if (id) {
+      const next = runningRef.current.includes(id) ? runningRef.current : [...runningRef.current, id].slice(-8);
+      runningRef.current = next;
+      setRunningApps(next);
+    }
     setPopup(null);
     if (id && id !== 'stillvoice') update(previous => previous.resumeApp === id ? previous : { ...previous, resumeApp: id });
+  }
+  function closeApp() {
+    const id = appRef.current;
+    const next = runningRef.current.filter(item => item !== id);
+    runningRef.current = next;
+    setRunningApps(next);
+    setMaximized(false);
+    openApp(next.at(-1) ?? null, false);
+  }
+  function returnFromTerminal() {
+    openApp(terminalOrigin.current);
   }
   function selectDraft(id) {
     update(previous => previous.drafts.some(draft => draft.id === id) ? { ...previous, activeDraftId: id } : previous);
   }
   function openDraft(id) { selectDraft(id); openApp('write'); }
   function makeDraft() {
-    update(previous => newDraft(previous));
+    const next = update(previous => newDraft(previous));
+    if (activeSubject) void saveDraftToJournal(draftOf(next)).catch(() => {});
     openApp('write');
+  }
+  function saveToJournal(entry, subjectId = activeSubject?.id) {
+    if (!subjectId) return Promise.reject(new Error('Choose a subject in Journal first.'));
+    return journal.dispatch({ type: 'save-entry', entry: { ...entry, subjectId } });
+  }
+  function saveDraftToJournal(draft) {
+    return saveToJournal({ kind: 'draft', targetId: draft.id, title: draft.title, bookmark: draftBookmark(draft) });
+  }
+  async function openReading(value) {
+    const citation = citationOf(value);
+    if (!citation) return false;
+    const navigation = navigationRevision.current;
+    const source = citation.type === 'file' ? await findRecord('documents', citation.id)
+      : stateRef.current.drafts.find(draft => draft.id === citation.id);
+    if (!source || navigation !== navigationRevision.current) return false;
+    const readerSource = readerSourceFor(citation, source.revision);
+    update(previous => ({ ...previous, tools: { ...previous.tools, readerSource } }));
+    openApp('reader');
+    return true;
+  }
+  async function saveReadingPassage(input) {
+    const citation = citationOf(input.citation);
+    const selection = stateRef.current.tools?.readerSource;
+    const navigation = navigationRevision.current;
+    if (!citation || appRef.current !== 'reader' || selection?.id !== citation.id || selection.type !== citation.type) {
+      throw new Error('Open the original passage again before saving.');
+    }
+    const source = citation.type === 'file' ? await findRecord('documents', citation.id)
+      : stateRef.current.drafts.find(draft => draft.id === citation.id && draft.revision === citation.revision);
+    if (!source || navigation !== navigationRevision.current || stateRef.current.tools?.readerSource !== selection) {
+      throw new Error('The reading changed. Review the current passage before saving.');
+    }
+    const result = update(previous => createCitedItem(previous, input), true);
+    const isNote = input.kind === 'note';
+    let notice = isNote ? 'Note saved.' : 'Flashcard saved.';
+    if (activeSubject) {
+      const item = isNote ? draftOf(result) : result.tools.cards.find(card => card.id === result.tools.activeCardId);
+      try {
+        await saveToJournal({ kind: isNote ? 'draft' : 'card', targetId: item.id, title: isNote ? item.title : item.front });
+      } catch {
+        notice += ' You can link it to a subject from Journal.';
+      }
+    }
+    if (navigation === navigationRevision.current) {
+      openApp(isNote ? 'write' : 'flashcards');
+      setPassageStatus(notice);
+    }
+  }
+  function recordAssignmentStatus(assignment) {
+    if (!assignment || !journal.data) return;
+    const subjectIds = new Set(journal.data.entries
+      .filter(entry => entry.kind === 'assignment' && entry.targetId === assignment.id)
+      .map(entry => entry.subjectId));
+    const matching = journalSubjectNamed(journal.data, assignment.subject);
+    if (matching) subjectIds.add(matching.id);
+    const detail = { submitted: 'Submitted', reviewed: 'Reviewed', pending: 'Reopened' }[assignment.status];
+    for (const subjectId of subjectIds) {
+      void saveToJournal({ kind: 'assignment', targetId: assignment.id, title: assignment.title, detail }, subjectId).catch(() => {});
+    }
+  }
+  async function resumeJournalEntry(entry) {
+    if (entry.kind === 'draft') {
+      const current = stateRef.current;
+      const next = applyDraftBookmark(current, entry);
+      if (next === current) return false;
+      update(next);
+      openApp('write');
+      return true;
+    }
+    if (entry.kind === 'file') {
+      return openReading({ type: 'file', id: entry.targetId, title: entry.title, page: entry.bookmark?.page });
+    }
+    if (entry.kind === 'card' && stateRef.current.tools?.cards?.some(item => item.id === entry.targetId)) {
+      update(previous => ({ ...previous, tools: { ...previous.tools, activeCardId: entry.targetId } }));
+      openApp('flashcards');
+      return true;
+    }
+    if (entry.kind === 'lab' && stateRef.current.tools?.labEntries?.some(item => item.id === entry.targetId)) {
+      update(previous => ({ ...previous, tools: { ...previous.tools, labSelected: entry.targetId } }));
+      openApp('lab');
+      return true;
+    }
+    if (entry.kind === 'assignment' && campusOf(stateRef.current).assignments.some(item => item.id === entry.targetId)) {
+      setAssignmentTarget(entry.targetId);
+      openApp('assignments');
+      return true;
+    }
+    return false;
+  }
+  async function openSubjectTool(id, entries) {
+    const navigation = navigationRevision.current;
+    const kind = { write: 'draft', reader: 'file', lab: 'lab', assignments: 'assignment', flashcards: 'card' }[id];
+    const linked = kind && entries.find(entry => entry.available && entry.kind === kind);
+    if (linked && await resumeJournalEntry(linked)) return;
+    if (navigation !== navigationRevision.current) return;
+    if (id === 'write') makeDraft();
+    else openApp(id);
+  }
+  async function openSubject(subject) {
+    const navigation = navigationRevision.current;
+    const saved = await journal.dispatch({ type: 'select-subject', id: subject.id });
+    if (navigation !== navigationRevision.current) return;
+    for (const entry of saved.entries) {
+      if (entry.subjectId !== subject.id || entry.kind === 'focus') continue;
+      if (await resumeJournalEntry(entry) || navigation !== navigationRevision.current) return;
+    }
+    openApp('journal');
   }
   function openWriteTask(task) {
     if (!task) { openApp('write'); return; }
@@ -379,22 +599,157 @@ export default function App({ mood }) {
       openDraft(liveTask.draftId);
       return;
     }
-    update(previous => {
+    const started = update(previous => {
       const next = newDraft(previous, task.title);
       return { ...next, tasks: next.tasks.map(item => item.id === task.id ? { ...item, draftId: next.activeDraftId } : item) };
     });
+    const subject = journal.data && journalSubjectNamed(journal.data, task.course);
+    if (subject) {
+      const draft = draftOf(started);
+      void saveToJournal({ kind: 'draft', targetId: draft.id, title: draft.title, bookmark: draftBookmark(draft) }, subject.id).catch(() => {});
+    }
     openApp('write');
   }
   function act(action, payload) {
-    update(previous => {
+    const before = stateRef.current.focus;
+    const next = update(previous => {
       const focus = focusAction(previous.focus, action, Date.now(), payload);
+      if (before.status === 'idle' && focus.status === 'running') {
+        return { ...previous, focus: { ...focus, journalSubjectId: activeSubject?.id ?? null } };
+      }
       return focus === previous.focus ? previous : { ...previous, focus };
-    });
+    }).focus;
+    if (before.status === 'running' && next.status === 'finished' && next.mode === 'pomodoro' &&
+        next.phase === 'focus' && next.journalSubjectId) {
+      void saveToJournal({
+        kind: 'focus', targetId: String(before.deadline), title: 'Focus block finished',
+        detail: Math.round(next.durationMs / 60000) + ' minutes',
+      }, next.journalSubjectId).catch(() => {});
+    }
   }
   function startFocus(taskId) {
     if (taskId) act('task', { taskId });
     if (stateRef.current.focus.status === 'idle') act('start');
     openApp('focus');
+  }
+  function applyViewVoiceAction(action) {
+    if (power !== 'awake' || contextMenu) return 'Close the current menu to use voice navigation.';
+    if (popup === 'quick') setPopup(null);
+    switch (action.kind) {
+      case 'show-numbers': {
+        if (popup && popup !== 'start' && popup !== 'quick') return 'Close the current menu to show numbers.';
+        const count = numbers.show(popup === 'start' ? '.start-menu' : null);
+        if (count && action.source === 'voice') setNumberFollowUp(numbers.navigation.generation);
+        return count ? 'Numbers are shown. Say “choose number” and a number.' : 'There are no numbered controls in this view.';
+      }
+      case 'hide-numbers':
+        numbers.clear();
+        return 'Numbers hidden.';
+      case 'select-number':
+        return numbers.activate(action.number, action.target?.numberGeneration ?? numbers.navigation.generation)
+          ? 'Selected number ' + action.number + '.' : 'That number is unavailable. Say “show numbers” again.';
+      case 'scroll': {
+        if (popup && popup !== 'start' && popup !== 'quick') return 'Close the current menu to scroll the workspace.';
+        const panel = popup === 'start' ? desktopRoot.current?.querySelector('.start-menu') : appPanel.current?.querySelector(':scope > .caption')?.nextElementSibling;
+        const moved = scrollPanel(panel, action.direction);
+        return moved ? (action.direction > 0 ? 'Scrolled down.' : 'Scrolled up.') : 'There is no more content in that direction.';
+      }
+      case 'reader-page': {
+        if (appRef.current !== 'reader' || (popup && popup !== 'quick')) return 'Open a PDF in Reader to change pages.';
+        const selector = action.direction > 0 ? '[data-reader-page="next"]' : '[data-reader-page="previous"]';
+        const control = appPanel.current?.querySelector(selector);
+        if (!control || control.disabled) return 'There is no PDF page in that direction.';
+        numbers.clear();
+        control.click();
+        return action.direction > 0 ? 'Next page.' : 'Previous page.';
+      }
+      case 'go-back':
+        if (popup && popup !== 'quick') setPopup(null);
+        else if (assistantOpen) setAssistantOpen(false);
+        else if (appHistory.current.length) openApp(appHistory.current.pop(), false);
+        else return 'There is no previous workspace view.';
+        return 'Returned to the previous view.';
+      default: return 'This command is unavailable.';
+    }
+  }
+  function applyVoiceAction(action) {
+    if (viewVoiceActions.has(action.kind)) return applyViewVoiceAction(action);
+    switch (action.kind) {
+      case 'open-assistant':
+        setPopup(null);
+        setAssistantOpen(true);
+        return t('Quill opened.');
+      case 'open-app':
+        openApp(action.appId);
+        return apps.find(entry => entry.id === action.appId).name + ' opened.';
+      case 'start-focus': {
+        const focus = stateRef.current.focus;
+        if (focus.status === 'idle' && action.minutes !== undefined) {
+          update(previous => {
+            const at = Date.now();
+            const pomodoro = focusAction(previous.focus, 'set-mode', at, { mode: 'pomodoro' });
+            const configured = focusAction(pomodoro, 'configure', at, { focus: action.minutes });
+            return { ...previous, focus: { ...focusAction(configured, 'start', at), journalSubjectId: activeSubject?.id ?? null } };
+          });
+        }
+        startFocus();
+        return focus.status === 'idle' ? 'Focus timer started.' : 'Opened the existing focus session.';
+      }
+      case 'pause-focus':
+      case 'resume-focus': {
+        const pause = action.kind === 'pause-focus';
+        const expected = pause ? 'running' : 'paused';
+        if (stateRef.current.focus.status !== expected) return 'There is no ' + expected + ' focus session.';
+        act(pause ? 'pause' : 'start');
+        return pause ? 'Focus timer paused.' : 'Focus timer resumed.';
+      }
+      case 'take-break': takeBreak(); return 'Your place is saved. Choose a StillVoice break.';
+      case 'resume-workspace': resume(); return 'Workspace restored.';
+      case 'resume-subject': {
+        const subject = journal.data && journalSubjectNamed(journal.data, action.subject);
+        if (!subject) return 'There is no saved subject with that name.';
+        void openSubject(subject).catch(() => openApp('journal'));
+        return 'Opening ' + subject.name + '.';
+      }
+      case 'return-workspace':
+        if (appRef.current === 'terminal') returnFromTerminal();
+        else setPopup(null);
+        return 'Workspace restored.';
+      case 'read-draft': return readDraft() ? 'Reading the current draft.' : 'Open a draft with text and an installed voice for read-back.';
+      case 'stop-audio': sound.stop(); return 'Playback stopped.';
+      case 'undo-draft': {
+        if (appRef.current !== 'write') return 'Open Write to undo a draft edit.';
+        const previous = stateRef.current;
+        return edit({ type: 'undo' }) === previous ? 'This draft has no edit to undo.' : 'Last draft edit undone.';
+      }
+      case 'start-dictation':
+        if (appRef.current === 'terminal') {
+          setPopup(null);
+          globalThis.dispatchEvent(new Event('stillvoice:terminal-dictation'));
+          return 'Opening command dictation in Terminal.';
+        }
+        if (appRef.current !== 'write') return 'Open Write to start dictation.';
+        setPopup(null);
+        void dictation.start();
+        return 'Opening dictation in Write.';
+      case 'insert-transcript':
+        if (appRef.current !== 'write' || !dictation.transcript.trim()) return 'Open Write and review a dictated transcript first.';
+        setPopup(null);
+        return dictation.apply() ? 'Transcript inserted.' : 'The draft changed. Review the saved transcript in Write.';
+      case 'discard-transcript':
+        if (appRef.current !== 'write' || !dictation.transcript.trim()) return 'There is no transcript to discard.';
+        dictation.discard();
+        return 'Transcript discarded.';
+      case 'pause-camera': media.setEnabled(false); return 'Camera paused.';
+      case 'mute-mic': stopMic(); return 'Microphone stopped.';
+      case 'change-volume': {
+        const volume = Math.max(0, Math.min(1, stateRef.current.settings.volume + action.direction * 0.1));
+        settings('volume', volume);
+        return 'Workspace volume ' + Math.round(volume * 100) + '%.';
+      }
+      case 'large-text': settings('largeText', true); return 'Larger text is on.';
+      default: return 'This command is unavailable.';
+    }
   }
   function takeBreak() {
     if (appRef.current !== 'stillvoice') {
@@ -436,8 +791,16 @@ export default function App({ mood }) {
       },
     };
   }
-  function onPairCommand(command) {
+  const study = useStudyBridge({
+    state: () => stateRef.current,
+    save: next => update(next, true),
+    open: openApp,
+    available: power === 'awake' && !focusLocked,
+  });
+  function onPairCommand(command, _snapshot, source) {
     if (power !== 'awake') return { ok: false, error: 'unavailable' };
+    if (command.action === 'study') return study.send(command.payload, source)
+      .then(result => ({ ok: result.ok, error: result.error, study: result, snapshot: snapshot() }));
     const current = snapshot();
     if (['insert', 'undo'].includes(command.action)) {
       if (!current.canEdit || command.documentId !== current.documentId || command.baseRevision !== current.revision ||
@@ -453,7 +816,19 @@ export default function App({ mood }) {
     else return { ok: false, error: 'action_not_allowed' };
     return { ok: true, snapshot: snapshot() };
   }
-  const pairing = usePairing({ snapshot: snapshot(), onCommand: onPairCommand });
+  const pairing = usePairing({
+    snapshot: snapshot(), onCommand: onPairCommand, onDisconnect: study.clear, studyView: study.viewFor,
+  });
+  async function switchProfile(id) {
+    privateCheckIn.suppress();
+    study.clear();
+    try {
+      await pairing.disconnect();
+      location.assign(profileAddress(id));
+    } catch {
+      privateCheckIn.release();
+    }
+  }
   useEffect(() => {
     if (state.focus.status !== 'running' || state.focus.mode === 'stopwatch' || now < state.focus.deadline) return;
     act('tick');
@@ -462,11 +837,12 @@ export default function App({ mood }) {
     function escape(event) {
       if (event.key !== 'Escape') return;
       if (popup) setPopup(null);
-      else if (cirrus) setCirrus(false);
+      else if (numbers.targets.length) numbers.clear();
+      else if (assistantOpen) setAssistantOpen(false);
     }
     globalThis.addEventListener('keydown', escape);
     return () => globalThis.removeEventListener('keydown', escape);
-  }, [popup, cirrus]);
+  }, [popup, assistantOpen, numbers.targets.length, numbers.clear]);
   useEffect(() => {
     const listener = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', listener);
@@ -481,99 +857,104 @@ export default function App({ mood }) {
       } else if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch {
-      setCirrusMessage('Full screen is unavailable here. Your workspace is still open.');
-      setCirrus(true);
+      setAssistantMessage('Full screen is unavailable here. Your workspace is still open.');
+      setAssistantOpen(true);
     }
   }
   function ask(command) {
     const shortcuts = ['Help me plan', 'Read this back', 'Take a break', 'Show my deadlines', 'Open attendance'];
     const value = (shortcuts.find(label => t(label).toLowerCase() === command.trim().toLowerCase()) ?? command.trim()).toLowerCase();
     setProposal(null);
+    const action = voiceCommand(value);
+    if (action && viewVoiceActions.has(action.kind)) {
+      setAssistantMessage(applyViewVoiceAction(action));
+      return;
+    }
     if (/deadlines|due assignments|upcoming assignments/.test(value)) {
       const pending = campusOf(stateRef.current).assignments.filter(item => item.status === 'pending')
         .sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
-      setCirrusMessage(pending.length ? pending.map(item => item.title + ' · ' + item.due).join(' / ') : t('No pending assignments.'));
+      setAssistantMessage(pending.length ? pending.map(item => item.title + ' · ' + item.due).join(' / ') : t('No pending assignments.'));
       openApp('assignments');
       return;
     }
     if (/make.*flashcard|create.*flashcard/.test(value)) {
       const draft = draftOf(stateRef.current);
       const back = draft?.body.slice(draft.selectionStart, draft.selectionEnd).trim() || '';
-      if (!back) { setCirrusMessage('Select the passage you want on the back of the flashcard.'); return; }
-      if (back.length > 1500) { setCirrusMessage('Select a shorter passage for this flashcard.'); return; }
+      if (!back) { setAssistantMessage('Select the passage you want on the back of the flashcard.'); return; }
+      if (back.length > 1500) { setAssistantMessage('Select a shorter passage for this flashcard.'); return; }
       setProposal({ type: 'card', documentId: draft.id, revision: draft.revision, front: 'What should I remember from ' + draft.title + '?', back });
-      setCirrusMessage('Review the draft card. You can edit it in Flashcards.');
+      setAssistantMessage('Review the draft card. You can edit it in Flashcards.');
       return;
     }
     if (/^(find|suggest|show|choose).*(poem|image|ambient|meditation|binaural)/.test(value)) {
       const item = ['poem', 'image', 'ambient', 'meditation', 'binaural'].find(tag => value.includes(tag));
       takeBreak();
       sound.select(item);
-      setCirrusMessage('I opened that choice in StillVoice.');
+      setAssistantMessage('I opened that choice in StillVoice.');
       return;
     }
     if (/take a break|stillvoice break|quieter/.test(value)) {
       if (value.includes('quieter')) settings('quiet', true);
       else takeBreak();
-      setCirrusMessage(value.includes('quieter') ? 'Quiet View is on.' : 'Your place is saved. Choose a StillVoice break.');
+      setAssistantMessage(value.includes('quieter') ? 'Quiet View is on.' : 'Your place is saved. Choose a StillVoice break.');
       return;
     }
     if (/read.*back|read selected/.test(value)) {
-      setCirrusMessage(readDraft() ? 'Reading the selected text or current draft.' : 'Open a draft with text and use an installed voice for readback.');
+      setAssistantMessage(readDraft() ? 'Reading the selected text or current draft.' : 'Open a draft with text and use an installed voice for readback.');
       return;
     }
     if (/plan|checklist/.test(value)) {
       const task = stateRef.current.tasks.find(item => item.id === stateRef.current.focus.taskId) || stateRef.current.tasks.find(item => !item.completed);
-      if (!task) { setCirrusMessage('Add an assignment in Study first.'); return; }
+      if (!task) { setAssistantMessage('Add an assignment in Study first.'); return; }
       setProposal({ type: 'task', id: task.id, steps: ['Identify the part you want to finish', 'Work through one small section', 'Read it back and check your answer'] });
-      setCirrusMessage('A short plan for ' + task.title + '.');
+      setAssistantMessage('A short plan for ' + task.title + '.');
       return;
     }
     if (/tidy|clean up/.test(value)) {
       const draft = draftOf(stateRef.current);
       const before = draft?.body.slice(draft.selectionStart, draft.selectionEnd) || '';
-      if (!before) { setCirrusMessage('Select the text you want me to tidy.'); return; }
+      if (!before) { setAssistantMessage('Select the text you want me to tidy.'); return; }
       const after = before.replace(/[ \t]{2,}/g, ' ').replace(/ +([,.;!?])/g, '$1').trim();
-      if (before === after) { setCirrusMessage('The selected spacing already looks tidy.'); return; }
+      if (before === after) { setAssistantMessage('The selected spacing already looks tidy.'); return; }
       setProposal({ type: 'edit', id: draft.id, revision: draft.revision, start: draft.selectionStart, end: draft.selectionEnd, before, after });
-      setCirrusMessage('Review the proposed spacing changes.');
+      setAssistantMessage('Review the proposed spacing changes.');
       return;
     }
     if (/start.*(focus|minute)/.test(value)) {
       const minutes = /\b(\d{1,3})\b/.exec(value)?.[1];
       if (minutes && stateRef.current.focus.status === 'idle') act('configure', { focus: minutes, minutes });
       startFocus();
-      setCirrusMessage('Focus is open.');
+      setAssistantMessage('Focus is open.');
       return;
     }
-    if (value === 'resume') { resume(); setCirrusMessage('Workspace restored.'); return; }
+    if (value === 'resume') { resume(); setAssistantMessage('Workspace restored.'); return; }
     if (value.startsWith('open ')) {
       const entry = apps.find(item => [item.name, t(item.name)].some(name => name.toLowerCase() === value.slice(5).trim()));
-      if (entry) { openApp(entry.id); setCirrusMessage(entry.name + ' opened.'); return; }
+      if (entry) { openApp(entry.id); setAssistantMessage(entry.name + ' opened.'); return; }
     }
-    setCirrusMessage('Try opening an app, starting focus, planning an assignment, or tidying selected text.');
+    setAssistantMessage('Try opening an app, starting focus, planning an assignment, or tidying selected text.');
   }
   function applyProposal() {
     if (proposal?.type === 'task') {
       update(previous => ({ ...previous, tasks: previous.tasks.map(task => task.id === proposal.id
         ? { ...task, checklist: [...task.checklist, ...proposal.steps.filter(step => !task.checklist.some(item => (item.text || item) === step))] } : task) }));
-      setCirrusMessage('Checklist added.');
+      setAssistantMessage('Checklist added.');
     }
     if (proposal?.type === 'edit') {
       const draft = draftOf(stateRef.current);
-      if (draft?.id !== proposal.id || draft.revision !== proposal.revision) setCirrusMessage('The draft changed. Request a new preview.');
+      if (draft?.id !== proposal.id || draft.revision !== proposal.revision) setAssistantMessage('The draft changed. Request a new preview.');
       else {
         edit({ type: 'select', start: proposal.start, end: proposal.end });
         edit({ type: 'insert', text: proposal.after });
-        setCirrusMessage('Spacing changed. Undo is available in Write.');
+        setAssistantMessage('Spacing changed. Undo is available in Write.');
       }
     }
     if (proposal?.type === 'card') {
       const draft = draftOf(stateRef.current);
       if (draft?.id !== proposal.documentId || draft.revision !== proposal.revision) {
-        setCirrusMessage('The draft changed. Request a new card.');
+        setAssistantMessage('The draft changed. Request a new card.');
       } else if ((stateRef.current.tools.cards?.length || 0) >= 200) {
-        setCirrusMessage('This deck is full. Export or remove a card first.');
+        setAssistantMessage('This deck is full. Export or remove a card first.');
       } else {
         const id = crypto.randomUUID();
         update(previous => ({
@@ -583,7 +964,7 @@ export default function App({ mood }) {
           },
         }));
         openApp('flashcards');
-        setCirrusMessage('Card saved.');
+        setAssistantMessage('Card saved.');
       }
     }
     setProposal(null);
@@ -592,23 +973,42 @@ export default function App({ mood }) {
   const keyboardOptions = { media, locale: locale.id, preferences: state.settings, setPreference: settings,
     blocked: Boolean(popup || contextMenu || power !== 'awake') };
   const appContent = () => {
-    if (app === 'browser') return <WorkspaceBrowser opening={webEntry} hidden={Boolean(popup || contextMenu || cirrus || power !== 'awake' || media.air)}
+    if (app === 'browser') return <WorkspaceBrowser opening={webEntry} hidden={Boolean(popup || contextMenu || assistantOpen || power !== 'awake' || media.air)}
       locked={focusLocked} open={openStudio} t={t}/>;
     if (studioApps.has(app)) return <Studio app={app} mode={mode} applyMode={applyMode} locked={focusLocked} toggleLock={toggleFocusLock}
       state={state} update={update} media={media} lastDirection={lastDirection} open={openStudio} overlayActive={overlayActive} t={t}/>;
-    if (campusApps.has(app)) return <Campus key={app} app={app} state={state} update={update} t={t} formatDate={formatDate} openApp={openApp}/>;
+    if (campusApps.has(app)) return <Campus key={app} app={app} state={state} update={update} t={t} formatDate={formatDate}
+      assignmentTarget={assignmentTarget} onAssignmentStatus={recordAssignmentStatus} openApp={openApp}/>;
     if (app === 'study') return <Study state={state} update={update} onWriteTask={openWriteTask} onFocus={startFocus}/>;
     if (app === 'typing') return <TypingPractice {...keyboardOptions} onWrite={() => openApp('write')}/>;
-    if (app === 'write') return <Write draft={currentDraft} edit={edit} onNew={makeDraft} onRead={readDraft} onBreak={takeBreak}
+    const checkInSlot = privateCheckIn.show ? <PrivateCheckIn mode={app === 'focus' ? 'focus' : 'write'} t={t}
+      open={privateCheckIn.open} canArm={privateCheckIn.canArm} armed={privateCheckIn.armed} offer={privateCheckIn.offer}
+      onOpen={privateCheckIn.openCard} onClose={privateCheckIn.closeCard} onStart={privateCheckIn.startReminders}
+      onStop={privateCheckIn.stopReminders} onBreak={takeBreak}/> : null;
+    if (app === 'write') return <Write draft={currentDraft} drafts={state.drafts} onSelectDraft={openDraft} checkIn={checkInSlot}
+      edit={edit} onNew={makeDraft} onRead={readDraft} onBreak={takeBreak}
       onTitle={title => update(previous => ({ ...previous, drafts: previous.drafts.map(draft => draft.id === previous.activeDraftId ? { ...draft, title } : draft) }))}
       dictation={dictation} Keyboard={GestureKeyboard} gestureMode={media.inputEnabled} saveFailed={saveFailed}
+      onSaveBookmark={activeSubject ? () => saveDraftToJournal(draftOf(stateRef.current)) : undefined}
+      openSource={openReading} passageStatus={passageStatus}
       keyboardOptions={{ ...keyboardOptions, memory: state.drafts.map(item => item.body) }} onPractice={() => openApp('typing')}/>;
-    if (app === 'focus') return <Focus timer={state.focus} date={now} act={act} tasks={state.tasks} onWrite={openWriteTask}/>;
+    if (app === 'focus') return <Focus timer={state.focus} date={now} act={act} tasks={state.tasks} onWrite={openWriteTask} checkIn={checkInSlot}/>;
     if (app === 'stillvoice') return <StillVoice sound={sound} onResume={resume} reduced={appearance.reducedMotion} volume={state.settings.volume} setVolume={value => settings('volume', value)}/>;
-    if (app === 'camera') return <Camera media={media}/>;
-    if (app === 'connect') return <Connect pairing={pairing}/>;
+    if (app === 'affect') return <AffectChecker affect={affect} media={media} microphoneId={state.settings.microphoneId}
+      microphoneLease={microphoneLease} onMicrophoneChange={value => settings('microphoneId', value)}
+      language={locale.locale} otherAudioInput={dictation.active || recorderActive || terminalMic || voice.busy}
+      beforeResultRead={() => {
+        if (microphoneLease.isBusy() && !microphoneLease.isOwnedBy('affect')) return false;
+        sound.stop();
+        document.querySelectorAll('audio').forEach(player => player.pause());
+        return true;
+      }}
+      openApp={openApp} quiet={appearance.quiet} onQuiet={value => settings('quiet', value)} t={t}/>;
+    if (app === 'camera') return <Camera media={media} onPractice={() => openApp('typing')}
+      onDwellChange={timings => settings('motionDwell', timings)}/>;
+    if (app === 'connect') return <Connect pairing={pairing} study={study}/>;
     if (app === 'settings') return <div className="app-page settings-page">
-      <div className="view-heading"><h1>{t('Settings')}</h1><small className="workspace-version">StillVoice v{version}</small></div>
+      <div className="view-heading"><h1>{t('Settings')}</h1><div className="workspace-credit"><small className="workspace-version">StillVoice v{version}</small><small className="workspace-version">{t('Founded by Hansraj Tiwari')}</small></div></div>
       <section><h2>{t('Appearance')}</h2>
         <LanguagePicker value={preferences.language} change={value => settings('language', value)} t={t}/>
         <label className="setting-row">{t('Quiet View')}<input type="checkbox" data-gesture checked={appearance.quiet} onChange={e => settings('quiet', e.target.checked)}/></label>
@@ -618,16 +1018,24 @@ export default function App({ mood }) {
       </section>
       <div id="personalization-settings"><Personalization preferences={desktopOptions} custom={wallpaper} settings={settings} t={t}/></div>
       <TaskbarPreferences preferences={preferences} desktopOptions={desktopOptions} settings={settings} t={t}/>
-      <section><h2>{t('Devices')}</h2><MicrophonePicker id={state.settings.microphoneId} onChange={value => settings('microphoneId', value)} active={micOn}/>
+      <section><h2>{t('Devices')}</h2><MicrophonePicker id={state.settings.microphoneId} onChange={value => settings('microphoneId', value)} active={microphoneLease.isBusy()}/>
         <button className="button" data-gesture onClick={() => openApp('camera')}><CameraIcon size={17}/> {t('Camera and gesture settings')}</button></section>
       <section><h2>{t('Workspace')}</h2><button className="button" data-gesture onClick={exhibition}><Maximize size={18}/> {t(fullscreen ? 'Exit full screen' : 'Enter full screen')}</button>
         <button className="button" data-gesture onClick={toggleFocusLock}><LockKeyhole size={18}/> {t(focusLocked ? 'Exit Focus Lock' : 'Enter Focus Lock')}</button>
         <button className="button" data-gesture onClick={() => openApp('about')}><Monitor size={18}/> {t('About PC')}</button>
         <button className="button" data-gesture onClick={() => openApp('connect')}><MonitorSmartphone size={19}/> {t('Pair a device')}</button></section>
+      <Suspense fallback={<p className="soft" role="status">Opening backup and recovery…</p>}>
+        <WorkspaceBackup state={state} switchProfile={switchProfile}/>
+      </Suspense>
     </div>;
     if (tools.has(app)) return <Tools
-      app={app} state={state} update={update} openApp={openApp} selectDraft={selectDraft}
-      speechActive={dictation.active} microphoneId={state.settings.microphoneId} onRecorderActivity={setRecorderActive}
+      app={app} state={state} update={update} openApp={openApp} selectDraft={selectDraft} explorerFolder={explorerFolder}
+      journal={journal} onResumeEntry={resumeJournalEntry} onOpenSubjectTool={openSubjectTool}
+      saveToJournal={activeSubject ? saveToJournal : undefined}
+      openSource={openReading} savePassage={saveReadingPassage} passageStatus={passageStatus}
+      speechActive={dictation.active || voice.busy} microphoneId={state.settings.microphoneId}
+      microphoneLease={microphoneLease} onRecorderActivity={setRecorderActive}
+      onReturn={returnFromTerminal} onMicrophone={setTerminalMic} stopAudio={sound.stop}
       beforeReadBack={() => { if (micOn) return false; sound.stop(); return true; }}/>;
     return null;
   };
@@ -648,7 +1056,7 @@ export default function App({ mood }) {
       case 'stop-sound': sound.stop(); break;
       case 'focus-lock': void toggleFocusLock(); break;
       case 'settings-page': openSettings(value); break;
-      case 'cirrus': setPopup(null); setCirrus(value => !value); break;
+      case 'cirrus': setPopup(null); setAssistantOpen(value => !value); break;
       case 'dismiss-notice': dismissNotice(value); break;
     }
   };
@@ -671,7 +1079,8 @@ export default function App({ mood }) {
     if (overlayActive) globalThis.stillvoiceDesktop.publishOverlay({
       app, preferences, desktopOptions: { clockVisible: desktopOptions.clockVisible, compactBar: desktopOptions.compactBar,
         pinLabels: desktopOptions.pinLabels }, focus: state.focus,
-      drafts: state.drafts.slice(0, 200).map(draft => ({ id: draft.id, title: draft.title })),
+      drafts: [...state.drafts].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).slice(0, 200)
+        .map(draft => ({ id: draft.id, title: draft.title })),
       notices: notices.slice(0, 100), volume: state.settings.volume, quiet: appearance.quiet,
       cameraLive: media.status === 'live', cameraEnabled: media.enabled, micOn, phoneConnected,
       soundActive: sound.active, focusLocked,
@@ -697,32 +1106,40 @@ export default function App({ mood }) {
   ];
   const background = desktopOptions.wallpaper === 'custom' && !wallpaper.url ? 'lake' : desktopOptions.wallpaper;
   return <>
-  <div data-session-mood={mode} data-wallpaper={background} data-wallpaper-fit={desktopOptions.wallpaperPosition}
+  <div ref={desktopRoot} data-session-mood={mode} data-wallpaper={background} data-wallpaper-fit={desktopOptions.wallpaperPosition}
     data-accent={desktopOptions.accent} inert={power !== 'awake'}
     style={{ '--desktop-dim': (100 - preferences.brightness) / 100,
       '--wallpaper-image': wallpaper.url ? `url("${wallpaper.url}")` : undefined }}
-    className={'desktop' + (desktopOptions.compactBar ? ' compact-bar' : '') + (!desktopOptions.pinLabels ? ' icon-pins' : '')
+    className={'desktop paper-workspace' + (overlayActive ? ' showcase-workspace' : '') + (desktopOptions.compactBar ? ' compact-bar' : '') + (!desktopOptions.pinLabels ? ' icon-pins' : '')
       + (appearance.quiet ? ' quiet' : '') + (appearance.largeText ? ' large-text' : '') + (appearance.reducedMotion ? ' reduce-motion' : '')}>
     {overlayActive && <button className="button overlay-keyboard-quick" onClick={() => setPopup('quick')}>{t('Quick settings')}</button>}
     {focusLocked && <div className="focus-ribbon"><span><LockKeyhole size={16}/> {t('Focus Lock')} <kbd>Ctrl + \</kbd></span>
       <button className="button" data-gesture onClick={toggleFocusLock}>{t('Exit Focus Lock')}</button></div>}
-    <main className={'desk-area' + (cirrus ? ' has-cirrus' : '')} aria-label={t('Desktop')}
+    <main className={'desk-area' + (assistantOpen ? ' has-assistant' : '')} aria-label={t('Desktop')}
       tabIndex={0} onContextMenu={event => showContext(event, 'desktop')} onKeyDown={event => contextKey(event, 'desktop')}>
-      {open && <section className={'app-window window-' + app + (maximized ? ' maximized' : '')} aria-label={t(open.name) + ' ' + t('window')}
+      {!open && <WorkspaceHome draft={currentDraft} tasks={state.tasks} today={today} focus={state.focus} now={now} mode={mode}
+        openApp={openApp} openDraft={openDraft} startFocus={startFocus} t={t}/>}
+      {open && <section ref={appPanel} className={'app-window window-' + app + (maximized ? ' maximized' : '')} aria-label={t(open.name) + ' ' + t('window')}
         onPlayCapture={event => { if (event.target.tagName === 'AUDIO') sound.stop(); }}>
-        <header className="caption"><AppIcon id={app} size={19}/><span>{t(open.name)}</span>
+        <header className="caption"><PaperMark size={29}/><span className="caption-brand">StillVoice</span>
+          <span className="caption-app"><AppIcon id={app} size={22}/><span>{t(open.name)}</span></span>
           <div className="window-controls">
             {media.inputEnabled && <>
-              <button title="Scroll page up" aria-label="Scroll page up" onClick={event => scrollWindow(event, -1)} data-gesture><ChevronUp size={18}/></button>
-              <button title="Scroll page down" aria-label="Scroll page down" onClick={event => scrollWindow(event, 1)} data-gesture><ChevronDown size={18}/></button>
+              <button title="Scroll page up" aria-label="Scroll page up" onClick={event => scrollPanel(event.currentTarget.closest('.caption')?.nextElementSibling, -1)} data-gesture><ChevronUp size={18}/></button>
+              <button title="Scroll page down" aria-label="Scroll page down" onClick={event => scrollPanel(event.currentTarget.closest('.caption')?.nextElementSibling, 1)} data-gesture><ChevronDown size={18}/></button>
             </>}
             <button title="Minimize" aria-label="Minimize" onClick={() => openApp(null)} data-gesture><Minus size={16}/></button>
             <button title={maximized ? 'Restore window' : 'Maximize window'} aria-label={maximized ? 'Restore window' : 'Maximize window'} onClick={() => setMaximized(!maximized)} data-gesture><Square size={14}/></button>
-            <button title="Close window" aria-label="Close window" onClick={() => { setMaximized(false); openApp(null); }} data-gesture><X size={18}/></button></div>
+            <button title="Close window" aria-label="Close window" onClick={closeApp} data-gesture><X size={18}/></button></div>
         </header>
         <Suspense fallback={<div className="app-page soft" role="status">Opening {open.name}…</div>}>{appContent()}</Suspense>
       </section>}
-      {cirrus && <Cirrus draft={currentDraft} state={state} close={() => setCirrus(false)} onRequest={ask} request={cirrusMessage} proposal={proposal} apply={applyProposal} t={t}/>}
+      {assistantOpen && <Quill draft={currentDraft} state={state} close={() => setAssistantOpen(false)} onRequest={ask} request={assistantMessage} proposal={proposal} apply={applyProposal} t={t}/>}
+      {app !== 'connect' && study.available && (study.preview || study.message) && <aside className="sv-study-floating" aria-label="Study Bridge update">
+        <StudyBridgeControls bridge={study} local compact/>
+        {study.message && <button className="sv-connect-secondary sv-study-dismiss" type="button" data-gesture
+          onClick={study.dismissMessage}>Dismiss Study Bridge message</button>}
+      </aside>}
     </main>
     {popup && <button className="close-layer" aria-label="Close menu" onClick={() => setPopup(null)}/>}
     {popup === 'start' && <StartMenu openApp={openApp} state={state} onDraft={openDraft} runPower={runPower} t={t}/>}
@@ -732,6 +1149,27 @@ export default function App({ mood }) {
       <h2>{t('Quick settings')}</h2>
       {overlayActive && <SwitchToWindows disconnect={() => globalThis.stillvoiceDesktop.overlayAction('disconnect')} t={t}/>}
       <DisplayControls preferences={preferences} volume={state.settings.volume} settings={settings} t={t}/>
+      {voice.available && <div className="voice-command-controls">
+        <div className="actions">
+          {voice.listening
+            ? <button className="button primary" data-gesture onClick={voice.submit}><Square size={17}/> Send voice command</button>
+            : <button className="button" data-gesture disabled={voice.busy} onClick={voice.start}><AudioLines size={18}/> Voice command</button>}
+          {voice.busy && <button className="button" data-gesture onClick={voice.cancel}>Cancel voice command</button>}
+        </div>
+        {voice.canUseVocal && <div className="actions">
+          <button className="button" data-gesture onClick={voice.calibrateVocal} disabled={voice.busy}>
+            {voice.vocalReady ? 'Recalibrate vocal activation' : 'Calibrate vocal activation'}
+          </button>
+          {voice.vocalReady && <button className="button" data-gesture onClick={voice.armVocal} disabled={voice.busy}>
+            Turn on vocal activation
+          </button>}
+          {voice.canUseWake && <button className="button" data-gesture onClick={voice.armWake} disabled={voice.busy}>
+            Listen for Hey StillVoice
+          </button>}
+        </div>}
+        <p className="soft" role="status">{voice.message || 'English · Try “Open Write” or “Start a 25-minute focus timer.”'}</p>
+      </div>}
+      <button className="button" type="button" data-gesture onClick={() => applyViewVoiceAction({ kind: 'show-numbers' })}>Show numbers</button>
       <button className="button" data-gesture onClick={() => openApp('modes')}><Compass size={18}/> {t('Modes')}</button>
       <button className="button" data-gesture onClick={toggleFocusLock}><LockKeyhole size={18}/> {t(focusLocked ? 'Exit Focus Lock' : 'Enter Focus Lock')}</button>
       <button className="button" data-gesture onClick={() => media.setEnabled(!media.enabled)}><CameraIcon size={19}/> {t(media.enabled ? 'Turn camera off' : 'Turn camera on')}</button>
@@ -746,26 +1184,33 @@ export default function App({ mood }) {
       <button className="button" data-gesture onClick={() => openSettings('taskbar-settings')}><Settings2 size={18}/> {t('Taskbar settings')}</button>
       <button className="button" data-gesture onClick={() => openApp('settings')}><Settings2 size={18}/> {t('Settings')}</button>
     </section>}
-    {(!overlayActive || media.air) && <nav className={'taskbar ' + (preferences.barLayout === 'centered' ? 'bar-centered ' : '') + (preferences.barMotion ? 'bar-motion' : '')}
+    {(!overlayActive || media.air) && <nav ref={tray} className={'taskbar ' + (preferences.barLayout === 'centered' ? 'bar-centered ' : '') + (preferences.barMotion ? 'bar-motion' : '')}
       aria-label={t('Taskbar')} tabIndex={0} onContextMenu={event => showContext(event, 'taskbar')} onKeyDown={event => contextKey(event, 'taskbar')}>
-      <div className="taskbar-start"><button aria-expanded={popup === 'start'} data-gesture onClick={() => setPopup(popup === 'start' ? null : 'start')}><Flower2 size={23}/><span>{t('Start')}</span></button>
-        {preferences.pins.map(id => {
-          const label = t(apps.find(item => item.id === id).name);
-          return <button title={label} className={'pin' + (app === id ? ' is-current' : '')} key={id} data-gesture aria-current={app === id ? 'page' : undefined} onClick={() => openApp(id)}><AppIcon id={id}/><span>{label}</span></button>;
+      <div className="taskbar-start"><button className="paper-start-button" type="button" data-voice-nav="tray:start" aria-expanded={popup === 'start'} data-gesture onClick={() => setPopup(popup === 'start' ? null : 'start')}><PaperMark size={29}/><span>{t('Start')}</span></button>
+        {[...preferences.pins, ...runningApps.filter(id => !preferences.pins.includes(id))].map(id => {
+          const item = apps.find(entry => entry.id === id);
+          if (!item) return null;
+          const label = t(item.name);
+          const current = app === id;
+          return <button type="button" data-voice-nav={'pin:' + id} title={label} className={'pin' + (current ? ' is-current' : '')} key={id} data-gesture aria-current={current ? 'page' : undefined} onClick={() => openApp(id)}><AppIcon id={id}/><span>{label}</span></button>;
         })}</div>
       {(state.focus.status === 'running' || state.focus.status === 'paused') && <button className="tray-timer" data-gesture onClick={() => openApp('focus')} aria-label="Open running focus session"><Timer size={18}/>{timeLabel(remainingMs(state.focus, now), state.focus.mode === 'stopwatch')}</button>}
-      <div className="taskbar-end"><button data-gesture aria-expanded={cirrus} onClick={() => { setPopup(null); setCirrus(!cirrus); }}><Cloud size={22}/><span>Cirrus</span></button>
+      <div className="taskbar-end"><button data-gesture aria-expanded={assistantOpen} onClick={() => { setPopup(null); setAssistantOpen(!assistantOpen); }}><Feather size={22}/><span>Quill</span></button>
         <button className="quick-button" data-gesture aria-expanded={popup === 'quick'} onClick={() => setPopup(popup === 'quick' ? null : 'quick')}><Settings2 size={22}/><span>{t('Quick settings')}</span></button>
         <DateTray expanded={popup === 'notices'} toggle={() => setPopup(popup === 'notices' ? null : 'notices')}
           notices={notices} quiet={preferences.dnd} t={t} formatDate={formatDate} clockVisible={desktopOptions.clockVisible}/>
         {(media.status === 'live' || micOn) && <button className="live-device" data-gesture onClick={() => setPopup('quick')}>{[media.status === 'live' && 'Camera on', micOn && 'Mic on'].filter(Boolean).join(' · ')}</button>}
+        {affect.tray && <button className="live-device" data-gesture aria-label={t('Open Affect Check')} onClick={() => openApp('affect')}>{t(affect.tray)}</button>}
       </div>
     </nav>}
     {contextMenu && <ContextMenu menu={contextMenu} items={contextItems} close={() => setContextMenu(null)} t={t}/>}
     <DirectionPad media={media} command={runDirection} practice={app === 'guide'} t={t}/>
+    {!contextMenu && popup !== 'quick' && <NumberedNavigation targets={numbers.targets} voice={voice}
+      close={() => { numbers.clear(); voice.cancel(); }}/>}
     {preferences.brightness < 100 && <div className="brightness-layer" aria-hidden="true"/>}
   </div>
   {power !== 'awake' && <PowerScreen power={power} wake={wakePower} t={t} formatDate={formatDate}/>}
+  {power === 'awake' && media.visual.view && <VisualCalibration view={media.visual.view} cancel={cancelVisualCalibration}/>}
   </>;
 }
 

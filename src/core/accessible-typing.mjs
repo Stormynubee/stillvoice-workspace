@@ -17,9 +17,46 @@ const starters = {
 const word = /[\p{L}\p{M}\u200c\u200d]+/gu;
 const wordEnd = /[\p{L}\p{M}\u200c\u200d]+$/u;
 const wordStart = /^[\p{L}\p{M}\u200c\u200d]+/u;
+const abbreviationEnd = /[\p{L}\p{M}\p{N}\u200c\u200d]+$/u;
+const abbreviationStart = /^[\p{L}\p{M}\p{N}\u200c\u200d]/u;
+const abbreviation = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d]{0,19}$/u;
+export const MAX_TYPING_SHORTCUTS = 24;
+export const MAX_SHORTCUT_TEXT = 400;
 
 export const typingLanguage = value => languages.includes(value) ? value : 'en';
 export const typingLayout = value => ['full', 'scan'].includes(value) ? value : 'grouped';
+
+export function typingShortcut(code, text) {
+  if (typeof code !== 'string' || typeof text !== 'string') return null;
+  const key = code.trim().toLowerCase().normalize('NFC');
+  const expansion = text.trim();
+  if (!abbreviation.test(key) || !expansion || expansion.length > MAX_SHORTCUT_TEXT) return null;
+  return { code: key, text: expansion };
+}
+
+export function normalizeTypingShortcuts(value) {
+  const entries = new Map();
+  if (!Array.isArray(value)) return [];
+  for (const entry of value.slice(0, MAX_TYPING_SHORTCUTS)) {
+    const shortcut = typingShortcut(entry?.code, entry?.text);
+    if (shortcut && !entries.has(shortcut.code)) entries.set(shortcut.code, shortcut);
+  }
+  return [...entries.values()];
+}
+
+export function typingShortcutAtCaret(draft, shortcuts) {
+  if (!draft || draft.selectionStart !== draft.selectionEnd || !shortcuts.length) return null;
+  const end = draft.selectionEnd;
+  if (abbreviationStart.test(draft.body.slice(end, end + 2))) return null;
+  const left = draft.body.slice(Math.max(0, end - 80), end);
+  const word = abbreviationEnd.exec(left)?.[0];
+  if (!word || (word.length === left.length && end > left.length)) return null;
+  const code = word.toLowerCase().normalize('NFC');
+  const shortcut = shortcuts.find(item => item.code === code);
+  return shortcut ? { ...shortcut, start: end - word.length, end, target: {
+    id: draft.id, revision: draft.revision, selectionStart: end, selectionEnd: end,
+  } } : null;
+}
 
 export function scanDelay(value) {
   const n = Number(value);

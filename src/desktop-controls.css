@@ -63,6 +63,7 @@
 .wallpaper-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 510px) { .wallpaper-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .workspace-version { color: var(--subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.workspace-credit { display: grid; justify-items: end; gap: 2px; }
 .wallpaper-choice { display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 9px; padding: 5px; min-width: 0; overflow-wrap: anywhere; background: var(--surface); text-align: start; }
 .wallpaper-choice > span:last-child { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 28px; padding: 0 4px 4px; font-size: .89rem; }
 .wallpaper-choice svg { flex: none; }

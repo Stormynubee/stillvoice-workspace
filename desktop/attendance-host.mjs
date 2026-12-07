@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import {
   applyAttendanceMark, findRoll, localAttendanceDay, migrateCampusAttendance, projectAttendance, rosterConflicts,
 } from '../src/core/attendance.mjs';
-import { MATCH_COSINE, cosine, meanTemplate } from './attendance-geometry.mjs';
+import { MATCH_COSINE, cosine, meanTemplate, recallStudent } from './attendance-geometry.mjs';
 
 const PASSPHRASE = /^[\s\S]{8,128}$/;
 const ATTEMPT_MS = 8_000;
@@ -78,6 +78,17 @@ export async function createAttendanceHost({
   }
   function staff() { return unlocked ? null : { ok: false, message: 'Unlock attendance on this PC first.' }; }
   function clearAttempt() { attempt = null; }
+  function guidance(seen) {
+    if (seen?.faces > 1 || seen?.reason === 'many') return 'Only one person should stand in front of the camera.';
+    if (seen?.reason === 'far') return 'Move a little closer.';
+    return 'Move into the light and face the camera.';
+  }
+  function sameClass(student, className) {
+    return student.className.trim().toLowerCase() === String(className ?? '').trim().toLowerCase();
+  }
+  function namedStudent(studentId) {
+    return roster.find(student => student.id === studentId) ?? null;
+  }
   function templateFor(id) {
     if (!secure() || typeof value.templates[id] !== 'string') return null;
     try {
@@ -162,16 +173,18 @@ export async function createAttendanceHost({
           if (!image) return { ok: false, message: 'The camera frame could not be read.' };
           let seen = null;
           try { seen = await recognize(image.rgba, image.width, image.height); } catch { seen = null; }
-          if (seen?.faces === 1 && seen.embedding?.length === 128) enrollment.vectors.push(Array.from(seen.embedding));
-          return { ok: true, captured: enrollment.vectors.length, needed: ENROLL_FRAMES };
+          const accepted = seen?.faces === 1 && seen.embedding?.length === 128;
+          if (accepted) enrollment.vectors.push(Array.from(seen.embedding));
+          return { ok: true, captured: enrollment.vectors.length, needed: ENROLL_FRAMES, message: accepted ? '' : guidance(seen) };
         }
         if (enrollment.vectors.length < ENROLL_FRAMES) return { ok: false, message: 'Capture a clear, single face before saving enrollment.' };
         const vector = meanTemplate(enrollment.vectors.slice(-ENROLL_FRAMES));
         const encrypted = safeStorage.encryptString(JSON.stringify({ v: 1, model: 'sface-2021dec', vector: Array.from(vector) })).toString('base64');
         const studentId = enrollment.studentId;
+        const student = namedStudent(studentId);
         enrollment = null;
         await persist({ templates: { ...value.templates, [studentId]: encrypted } });
-        return { ok: true, ...status() };
+        return { ok: true, ...status(), message: `Face saved for ${student?.name ?? 'this student'}.` };
       }
       case 'kioskStatus':
         return kiosk && unlocked ? { ok: true, className: kiosk.className, day: kiosk.day } : { ok: false, message: 'Ask a teacher to start check-in.' };
@@ -207,18 +220,39 @@ export async function createAttendanceHost({
         attempt.frames += 1;
         let seen = null;
         try { seen = await recognize(image.rgba, image.width, image.height); } catch { seen = null; }
-        if (!seen || seen.faces === 0) return { ok: true, code: 'guidance', message: 'Move into the light and face the camera.' };
-        if (seen.faces > 1) return { ok: true, code: 'guidance', message: 'Only one person should stand in front of the camera.' };
+        if (!seen || seen.faces !== 1 || seen.embedding?.length !== 128) return { ok: true, code: 'guidance', message: guidance(seen) };
         const saved = templateFor(attempt.studentId);
         if (!saved || cosine(saved, seen.embedding) < MATCH_COSINE) {
           if (attempt.frames >= 12) { clearAttempt(); return { ok: false, code: 'ask', message: 'Ask a teacher to record attendance.' }; }
           return { ok: true, code: 'guidance', message: 'Hold still and try once more.' };
         }
         const applied = applyAttendanceMark(value.marks, { day: kiosk.day, studentId: attempt.studentId, status: 'present', source: 'kiosk', at: now() });
+        const student = namedStudent(attempt.studentId);
         clearAttempt();
         if (applied.result === 'blocked') return { ok: false, code: 'recorded', message: 'A teacher already recorded this attendance.' };
         if (applied.result === 'saved') await persist({ marks: applied.marks });
-        return { ok: true, code: applied.result === 'unchanged' ? 'already' : 'checked-in', message: applied.result === 'unchanged' ? 'Already checked in.' : 'Checked in.' };
+        const named = student ? `${student.name} · ${student.roll}` : '';
+        return {
+          ok: true, code: applied.result === 'unchanged' ? 'already' : 'checked-in', name: student?.name, roll: student?.roll,
+          message: applied.result === 'unchanged' ? `${named || 'This student'} is already checked in.` : `${named || 'Checked in.'}`,
+        };
+      }
+      case 'recall': {
+        const denied = staff();
+        if (denied) return denied;
+        if (!recognize) return { ok: false, message: 'Face recall is available on the Windows app with its local face models.' };
+        const image = frame(input);
+        if (!image) return { ok: false, code: 'camera', message: 'The camera frame could not be read.' };
+        let seen = null;
+        try { seen = await recognize(image.rgba, image.width, image.height); } catch { seen = null; }
+        if (!seen || seen.faces !== 1 || seen.embedding?.length !== 128) return { ok: true, code: 'guidance', message: guidance(seen) };
+        const candidates = roster.filter(student => sameClass(student, input?.className)).flatMap(student => {
+          const vector = templateFor(student.id);
+          return vector ? [{ id: student.id, name: student.name, roll: student.roll, score: cosine(vector, seen.embedding) }] : [];
+        });
+        const match = recallStudent(candidates);
+        if (!match) return { ok: true, code: 'unknown', message: 'Not recognized' };
+        return { ok: true, code: 'named', name: match.name, roll: match.roll, message: `${match.name} · ${match.roll}` };
       }
       case 'kioskCancel':
         if (attempt?.id === input?.attemptId) clearAttempt();

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { companionUrl, pairRequest, pairingError } from './protocol.mjs';
+import { StudyBridgeControls } from './StudyBridge.jsx';
+import { StudyBridgeSettings } from './StudyBridgeSettings.jsx';
 import './connect.css';
 
 function Invitation({ invite, lanEnabled }) {
@@ -94,7 +96,7 @@ function DesktopNetwork({ desktop, enabled }) {
   );
 }
 
-export function Connect({ pairing }) {
+export function Connect({ pairing, study }) {
   const { invite, pending, connected, busy, error, lastCommand, startInvite, approve, disconnect } = pairing;
   const desktop = globalThis.stillvoiceDesktop;
   const hasDesktopLan = typeof desktop?.lanEnabled === 'function' && typeof desktop?.restartForLan === 'function';
@@ -129,6 +131,8 @@ export function Connect({ pairing }) {
         </button>
       )}
       {hasDesktopLan && <DesktopNetwork desktop={desktop} enabled={lanEnabled} />}
+      {study && <StudyBridgeControls bridge={study} local/>}
+      {desktop?.studyConfigure && <StudyBridgeSettings desktop={desktop} paired={Boolean(invite || pending || connected)}/>}
     </section>
   );
 }
@@ -162,6 +166,10 @@ export function PhoneMode() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [result, setResult] = useState(null);
+  const [study, setStudy] = useState(null);
+  const [studyMessage, setStudyMessage] = useState('');
+  const [studyOnly, setStudyOnly] = useState(false);
+  const [studyEnabled, setStudyEnabled] = useState(true);
   const [tick, setTick] = useState(Date.now);
 
   useEffect(() => {
@@ -179,12 +187,16 @@ export function PhoneMode() {
         setStatus(update.status);
         if (update.snapshot) setSnapshot(update.snapshot);
         if (update.result) setResult(update.result);
+        setStudyEnabled(update.studyEnabled !== false);
+        setStudy(update.study || null);
       } catch (requestError) {
         if (stopped) return;
         if (requestError.message === 'session_closed') {
           setError(pairingError('session_closed'));
           setToken(null);
           setSnapshot(null);
+          setStudy(null);
+          setStudyMessage('');
           setSubmitted(null);
           setStatus('unpaired');
         } else {
@@ -203,6 +215,11 @@ export function PhoneMode() {
 
   useEffect(() => {
     if (!submitted || result?.id !== submitted.id) return;
+    if (submitted.action === 'study') {
+      setStudyMessage(result.study?.message || (result.ok ? 'Received on the PC.' : pairingError(result.error)));
+      setSubmitted(null);
+      return;
+    }
     if (result.ok) {
       if (submitted.action === 'insert') {
         setDraft((current) => current === submitted.text ? '' : current);
@@ -232,6 +249,7 @@ export function PhoneMode() {
       const permission = await pairRequest('phone/join', { deviceName, ...(invite ? { inviteToken: invite } : { code }) });
       setToken(permission.phoneToken);
       setStatus(permission.status);
+      setStudyOnly(permission.studyOnly === true);
       setCode('');
       setResult(null);
     } catch (requestError) {
@@ -246,6 +264,8 @@ export function PhoneMode() {
     const previous = token;
     setToken(null);
     setSnapshot(null);
+    setStudy(null);
+    setStudyMessage('');
     setSubmitted(null);
     setStatus('unpaired');
     setMessage('');
@@ -253,14 +273,14 @@ export function PhoneMode() {
     if (previous) await pairRequest('phone/disconnect', {}, previous).catch(() => {});
   }
 
-  async function send(action) {
+  async function send(action, studyRequest) {
     if (submitted || status !== 'connected') return;
     setError('');
     setMessage('');
     const id = commandId();
     const text = action === 'insert' ? draft : '';
     const documentCommand = action === 'insert' || action === 'undo' || action === 'readBack';
-    const command = { id, action, payload: action === 'insert' ? { text } : {} };
+    const command = { id, action, payload: action === 'study' ? studyRequest : action === 'insert' ? { text } : {} };
     if (documentCommand) {
       command.documentId = snapshot?.documentId;
       command.baseRevision = snapshot?.revision;
@@ -318,6 +338,9 @@ export function PhoneMode() {
               {snapshot?.app && <span className="sv-app-label">{snapshot.app.replaceAll('-', ' ')}</span>}
               {timer && <span aria-label="Time remaining">{timer}</span>}
             </div>
+            <StudyBridgeControls bridge={{ ...study, available: studyEnabled, busy: Boolean(submitted), message: studyMessage,
+              send: request => send('study', request) }}/>
+            {!studyOnly && <>
             <label className="sv-input-label">
               Text to insert
               <textarea maxLength={1500} placeholder="Type here or use your keyboard’s microphone." rows={4}
@@ -333,6 +356,7 @@ export function PhoneMode() {
                   onClick={() => send(action)}>{labels[action]}</button>
               ))}
             </div>
+            </>}
           </>
         )}
         {submitted && <p role="status">Waiting for the PC…</p>}

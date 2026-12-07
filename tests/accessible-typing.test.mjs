@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scanDelay, createActivationGate, suggestWords, completeWord, practiceResult } from '../src/core/accessible-typing.mjs';
+import { scanDelay, createActivationGate, suggestWords, completeWord, practiceResult,
+  normalizeTypingShortcuts, typingShortcutAtCaret } from '../src/core/accessible-typing.mjs';
+import { createInitialState, draftOf, editDocument } from '../src/core/workspace.mjs';
 import { keyboardLayouts } from '../src/camera/keyboard-layouts.mjs';
 
 test('scan speed is bounded and repeated activation is debounced', () => {
@@ -38,4 +40,42 @@ test('all supported keyboards include their own script and vowel marks', () => {
   assert.ok(keyboardLayouts.hi.groups.flatMap(group => group.keys).includes('्'));
   assert.ok(keyboardLayouts.or.groups.flatMap(group => group.keys).includes('ି'));
   assert.ok(keyboardLayouts.en.rows.flat().includes('w'));
+});
+
+test('saved shortcuts normalize, reject invalid content, and match an entire abbreviation', () => {
+  const saved = normalizeTypingShortcuts([
+    { code: ' RSV ', text: ' Review the science variables. ' },
+    { code: 'rsv', text: 'Duplicate' },
+    { code: 'କାମ', text: 'ମୁଁ ଆଜି ଲେଖିବି।' },
+    { code: 'two words', text: 'Invalid code' },
+    { code: 'over', text: 'a'.repeat(401) },
+  ]);
+  assert.deepEqual(saved, [
+    { code: 'rsv', text: 'Review the science variables.' },
+    { code: 'କାମ', text: 'ମୁଁ ଆଜି ଲେଖିବି।' },
+  ]);
+  const draft = { id: 'd', revision: 4, body: 'Check RSV, please.', selectionStart: 9, selectionEnd: 9 };
+  assert.deepEqual(typingShortcutAtCaret(draft, saved), {
+    ...saved[0], start: 6, end: 9, target: { id: 'd', revision: 4, selectionStart: 9, selectionEnd: 9 },
+  });
+  for (const other of [
+    { body: 'Check prefixRSV', selectionStart: 15, selectionEnd: 15 },
+    { body: 'Check RSVsuffix', selectionStart: 9, selectionEnd: 9 },
+    { selectionStart: 6 },
+  ]) assert.equal(typingShortcutAtCaret({ ...draft, ...other }, saved), null);
+  assert.equal(typingShortcutAtCaret({ ...draft, body: 'କାମ', selectionStart: 3, selectionEnd: 3 }, saved)?.text, 'ମୁଁ ଆଜି ଲେଖିବି।');
+});
+
+test('reviewed text replaces only its captured range and undo restores the original abbreviation', () => {
+  const state = editDocument(createInitialState(), { type: 'replace', body: 'Check RSV, please.', start: 9, end: 9 });
+  const { start, end, target } = typingShortcutAtCaret(draftOf(state), [{ code: 'rsv', text: 'review variables' }]);
+  const action = { type: 'replace-range', start, end, target, text: 'review the variables' };
+  const expanded = editDocument(state, action);
+  assert.equal(draftOf(expanded).body, 'Check review the variables, please.');
+  assert.equal(draftOf(expanded).selectionStart, 26);
+  assert.equal(draftOf(editDocument(expanded, { type: 'undo' })).body, 'Check RSV, please.');
+  assert.equal(editDocument(expanded, action), expanded, 'cannot replay an accepted expansion');
+  const moved = editDocument(state, { type: 'select', start: 0, end: 0 });
+  assert.equal(editDocument(moved, action), moved, 'cannot replace text after the caret moves');
+  assert.equal(editDocument(state, { ...action, end: 100 }), state, 'cannot replace beyond the captured draft');
 });

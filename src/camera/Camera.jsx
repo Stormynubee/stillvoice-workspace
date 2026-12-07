@@ -3,132 +3,58 @@ import {
   Camera as CameraIcon,
   CameraOff,
   Download,
+  Eye,
   FlipHorizontal2,
   Focus,
   Hand,
   ScanFace,
 } from 'lucide-react'
-import { previewRect } from './controls.mjs'
+import { DWELL_TIMES } from './controls.mjs'
 import { download } from '../tools/tool-shared.js'
+import CameraPreview from './CameraPreview.jsx'
+import CameraSourcePicker from './CameraSourcePicker.jsx'
 
 const modes = [
   { id: 'off', label: 'Off', icon: CameraOff },
   { id: 'hand', label: 'Hand', icon: Hand },
   { id: 'face', label: 'Face', icon: ScanFace },
+  { id: 'gaze', label: 'Gaze', icon: Eye },
 ]
-
-const cameraLabels = {
-  off: 'Camera off',
-  requesting: 'Starting camera',
-  live: 'Camera on',
-  unavailable: 'Camera unavailable',
-}
+const dwellFields = [
+  ['workspace', 'Workspace dwell time'],
+  ['typing', 'Typing dwell time'],
+  ['editing', 'Editing dwell time'],
+]
 
 const trackingLabels = {
   off: 'Motion control off',
   loading: 'Loading local tracking',
   seeking: 'Looking for movement',
   active: 'Tracking',
+  slow: 'Tracking is too slow',
   error: 'Tracking unavailable',
 }
 
-function drawLandmarks(canvas, frame, video, mirror) {
-  const bounds = canvas.getBoundingClientRect()
-  const density = window.devicePixelRatio || 1
-  const width = Math.round(bounds.width * density)
-  const height = Math.round(bounds.height * density)
-  if (canvas.width !== width) canvas.width = width
-  if (canvas.height !== height) canvas.height = height
-  const context = canvas.getContext('2d')
-  if (!context) return
-  context.setTransform(1, 0, 0, 1, 0, 0)
-  context.clearRect(0, 0, width, height)
-  if (!frame) return
-
-  const rect = previewRect(bounds.width, bounds.height, video.videoWidth, video.videoHeight)
-  if (!rect) return
-  const pointX = (point) => rect.x + (mirror ? 1 - point.x : point.x) * rect.width
-  const pointY = (point) => rect.y + point.y * rect.height
-  context.setTransform(density, 0, 0, density, 0, 0)
-  context.beginPath()
-  for (const connection of frame.connections ?? []) {
-    const from = frame.points[connection.start]
-    const to = frame.points[connection.end]
-    if (!from || !to) continue
-    context.moveTo(pointX(from), pointY(from))
-    context.lineTo(pointX(to), pointY(to))
-  }
-  context.strokeStyle = frame.mode === 'face' ? 'rgba(193, 239, 205, 0.65)' : '#c1efcd'
-  context.lineWidth = frame.mode === 'face' ? 0.7 : 2
-  context.stroke()
-  if (frame.mode === 'hand') {
-    context.fillStyle = '#fffefe'
-    for (const point of frame.points) {
-      context.beginPath()
-      context.arc(pointX(point), pointY(point), 2, 0, Math.PI * 2)
-      context.fill()
-    }
-  }
+const signalCopy = {
+  eyes: 'Both eyes need to be visible before gaze or blink selection can start. Face pointing still works with dwell.',
+  iris: 'Gaze needs a clear view of both eyes. Use Face for head pointing, or switch scanning.',
+  slow: 'Tracking is too slow for selection. It pauses until the camera keeps up. Switch scanning remains available.',
 }
 
-function CameraPreview({ media, video }) {
-  const canvas = useRef(null)
-  const { stream, mirror, overlay, subscribe } = media
-
-  useEffect(() => {
-    const element = video.current
-    element.srcObject = stream
-    if (stream) element.play().catch(() => {})
-    return () => { element.srcObject = null }
-  }, [stream])
-
-  useEffect(() => {
-    const surface = canvas.current
-    const element = video.current
-    let lastFrame = null
-    const redraw = () => drawLandmarks(surface, overlay && stream ? lastFrame : null, element, mirror)
-    const resize = new ResizeObserver(redraw)
-    resize.observe(surface)
-    element.addEventListener('resize', redraw)
-    const unsubscribe = subscribe((frame) => {
-      lastFrame = frame
-      redraw()
-    })
-    return () => {
-      unsubscribe()
-      resize.disconnect()
-      element.removeEventListener('resize', redraw)
-    }
-  }, [stream, mirror, overlay, subscribe])
-
-  return (
-    <div className="camera-preview">
-      <video
-        ref={video}
-        className={mirror ? 'camera-mirror' : ''}
-        aria-label="Local camera preview"
-        autoPlay
-        muted
-        playsInline
-      />
-      <canvas ref={canvas} aria-hidden="true" />
-      {!stream && (
-        <div className="camera-empty">
-          <CameraIcon size={32} strokeWidth={1.25} aria-hidden="true" />
-          <p>{media.status === 'requesting' ? 'Waiting for camera access' : 'Camera preview is off'}</p>
-        </div>
-      )}
-      <span className="camera-preview-status">
-        <span className={stream ? 'camera-status-dot camera-status-live' : 'camera-status-dot'} />
-        {cameraLabels[media.status]}
-      </span>
-    </div>
-  )
-}
-
-export default function Camera({ media }) {
+export default function Camera({ media, onPractice, onDwellChange }) {
   const video = useRef(null)
   const [snapshotStatus, setSnapshotStatus] = useState('')
+  const visual = media.visual
+  const gaze = media.mode === 'gaze'
+  const face = gaze || media.mode === 'face'
+  const blink = face && visual.confirmation === 'blink'
+  const tracked = media.trackingStatus === 'active' && media.trackingSignal === 'ready'
+  const allowInput = media.canEnableMotion
+  const signal = signalCopy[media.trackingSignal] || ''
+  function train(kind) {
+    media.setInputEnabled(false)
+    visual.start(kind)
+  }
 
   function saveSnapshot() {
     const source = video.current
@@ -181,20 +107,7 @@ export default function Camera({ media }) {
             )}
           </div>
         )}
-        <label className="camera-field">
-          Camera source
-          <select value={media.sourceId} onChange={(event) => media.setSourceId(event.target.value)}>
-            <option value="">Default camera</option>
-            {media.sourceId && !media.devices.some((device) => device.deviceId === media.sourceId) && (
-              <option value={media.sourceId}>Disconnected camera</option>
-            )}
-            {media.devices.map((device, index) => (
-              <option key={device.deviceId} value={device.deviceId}>
-                {device.label || `Camera ${index + 1}`}
-              </option>
-            ))}
-          </select>
-        </label>
+        <CameraSourcePicker media={media} />
         <div className="camera-field">
           <span id="camera-motion-label">Motion control</span>
           <div className="camera-buttons" role="group" aria-labelledby="camera-motion-label">
@@ -213,35 +126,71 @@ export default function Camera({ media }) {
             ))}
           </div>
           <p role="status">{trackingLabels[media.trackingStatus]}</p>
+          {media.mode === 'monitor' && <p role="status">Affect Check is using this camera for local reflection. Choose Face, Gaze, or Hand to steer the pointer.</p>}
+          {signal && <p role="status">{signal}</p>}
           {media.trackingStatus === 'active' && (
-            <p>{media.inputEnabled ? 'Move slightly to begin. Rest over a control to select it.' : 'Previewing movement. Enable motion input when ready to select controls.'}</p>
+            <p>{media.motionPaused ? 'Motion input paused. Resume to select workspace controls.' : media.inputEnabled
+              ? blink ? 'Look at a control, then close both eyes briefly and reopen to confirm.'
+                : 'Move slightly to begin. Rest over a control to select it.'
+              : 'Previewing movement. Enable motion input when ready to select controls.'}</p>
           )}
           {media.mode !== 'off' && <div className="camera-buttons">
-            <button className="camera-control" type="button" data-gesture={media.inputEnabled ? '' : undefined}
-              disabled={!media.inputEnabled && media.trackingStatus !== 'active'}
+            {media.motionPaused && <button className="camera-control" type="button" data-gesture data-gesture-while-paused
+              disabled={!allowInput} onClick={() => media.setMotionPaused(false)}>Resume motion input</button>}
+            <button className="camera-control" type="button" data-gesture={media.inputEnabled ? '' : undefined} data-gesture-while-paused
+              disabled={!media.inputEnabled && !allowInput}
               aria-pressed={media.inputEnabled} onClick={() => media.setInputEnabled(!media.inputEnabled)}>
               {media.inputEnabled ? 'Disable motion input' : 'Enable motion input'}
             </button>
           </div>}
         </div>
-        {media.mode !== 'off' && (
-          <label className="camera-field">
-            Dwell time
-            <select value={media.dwellMs} onChange={(event) => media.setDwellMs(Number(event.target.value))}>
-              <option value={500}>0.5 seconds</option>
-              <option value={700}>0.7 seconds</option>
-              <option value={1000}>1 second</option>
-              <option value={1400}>1.4 seconds</option>
-            </select>
-          </label>
+        {face && <section className="camera-field camera-visual-controls" aria-label="Eye and gaze controls">
+          {gaze && <>
+            <span>Gaze alignment</span>
+            <p>{visual.readiness.gaze ? 'Calibrated for this camera and display.' : 'Calibrate the camera and display before enabling gaze.'}</p>
+            {!blink && !visual.readiness.eyes && <p>Look straight ahead and confirm both eyes are open before gaze selection.</p>}
+            <div className="camera-buttons">
+              {!blink && !visual.readiness.eyes && <button className="camera-control" type="button" data-gesture
+                disabled={!tracked} onClick={() => train('open')}>Confirm open eyes</button>}
+              <button className="camera-control" type="button" data-gesture
+                disabled={!tracked} onClick={() => train('gaze')}>Calibrate gaze</button>
+              {visual.readiness.gaze && <button className="camera-control" type="button" data-gesture
+                disabled={!tracked} onClick={() => train('drift')}>Check gaze alignment</button>}
+            </div>
+          </>}
+          <span id="camera-confirmation-label">Selection method</span>
+          <div className="camera-buttons" role="group" aria-labelledby="camera-confirmation-label">
+            <button className="camera-control" type="button" data-gesture aria-pressed={!blink}
+              onClick={() => { visual.setConfirmation('dwell'); media.calibrate() }}>Dwell</button>
+            <button className="camera-control" type="button" data-gesture aria-pressed={blink}
+              disabled={!visual.readiness.blink}
+              onClick={() => { visual.setConfirmation('blink'); media.calibrate() }}>Blink</button>
+            <button className="camera-control" type="button" data-gesture
+              disabled={!tracked || (gaze && media.trackingSignal === 'iris')} onClick={() => train('blink')}>Calibrate blink</button>
+          </div>
+          {visual.notice && <p role="status">{visual.notice}</p>}
+          <button className="camera-control" type="button" data-gesture onClick={onPractice}>Practice typing</button>
+        </section>}
+        {media.mode !== 'off' && !blink && (
+          <div className="camera-field" role="group" aria-label="Dwell timing">
+            {dwellFields.map(([kind, label]) => <div className="camera-field" key={kind}>
+              <label htmlFor={'camera-dwell-' + kind}>{label}</label>
+              <select id={'camera-dwell-' + kind} value={media.dwellTimings[kind] ?? ''} onChange={event => onDwellChange({
+                ...media.dwellTimings, [kind]: event.target.value === '' ? null : Number(event.target.value),
+              })}>
+                {kind === 'typing' && <option value="">Same as workspace</option>}
+                {DWELL_TIMES.map(ms => <option key={ms} value={ms}>{ms / 1000} s</option>)}
+              </select>
+            </div>)}
+          </div>
         )}
-        {media.inputEnabled && <div className="camera-field">
+        {media.inputEnabled && !gaze && <div className="camera-field">
           <button className="camera-control" type="button" onClick={() => media.setAir(!media.air)} data-gesture aria-pressed={media.air}>
             {media.air ? 'Return to dwell pointer' : 'Try directional gestures'}
           </button>
           <p>{media.air ? 'Center, pause, then hold slightly left, right, up, or down. Escape restores the dwell pointer.' : 'Directional gestures give you four shortcuts without pinching.'}</p>
         </div>}
-        {media.mode !== 'off' && <label className="camera-field">
+        {media.mode !== 'off' && !gaze && <label className="camera-field">
           Pointer sensitivity
           <input type="range" min=".7" max="2.2" step=".1" value={media.gain} onChange={e => media.setGain(Number(e.currentTarget.value))}/>
           <span>{Math.round(media.gain * 100)}%</span>
@@ -253,9 +202,9 @@ export default function Camera({ media }) {
           <button className="camera-control" type="button" data-gesture aria-pressed={media.overlay} onClick={() => media.setOverlay(!media.overlay)}>
             <ScanFace size={16} aria-hidden="true" /> Show mesh
           </button>
-          <button className="camera-control" type="button" data-gesture disabled={media.trackingStatus !== 'active'} onClick={media.calibrate}>
+          {!gaze && <button className="camera-control" type="button" data-gesture disabled={media.trackingStatus !== 'active'} onClick={media.calibrate}>
             <Focus size={16} aria-hidden="true" /> Recenter
-          </button>
+          </button>}
           <button className="camera-control" type="button" data-gesture disabled={!media.stream} onClick={saveSnapshot}>
             <Download size={16} aria-hidden="true" /> Save snapshot
           </button>

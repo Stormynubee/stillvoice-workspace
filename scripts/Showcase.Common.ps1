@@ -42,6 +42,64 @@ function Set-ShowcaseRegistryValue($Hive, [string]$Path, [string]$Name, $Value,
     finally { $key.Dispose() }
 }
 
+function Assert-ShowcaseDemoTarget($Manifest) {
+    $user = Get-LocalUser -Name $Manifest.AccountName
+    if ($user.PrincipalSource -ne 'Local' -or $user.SID.Value -ne $Manifest.Sid -or
+        $Manifest.Sid -eq (Get-CurrentShowcaseSid)) {
+        throw 'The deployment is not bound to a separate local demo account.'
+    }
+}
+
+function Open-ShowcaseUserHive([string]$Name) {
+    [Microsoft.Win32.Registry]::Users.OpenSubKey($Name, $true)
+}
+
+function Invoke-ShowcaseReg([ValidateSet('load', 'unload')][string]$Operation, [string]$Name, [string]$File) {
+    $reg = Join-Path $env:SystemRoot 'System32\reg.exe'
+    $arguments = @($Operation, "HKU\$Name")
+    if ($Operation -eq 'load') { $arguments += $File }
+    & $reg @arguments | Out-Null
+    $LASTEXITCODE
+}
+
+# Call from an elevated script after validating the installed demo account.
+function Invoke-WithShowcaseUserHive([string]$Sid, [scriptblock]$Action, [switch]$AllowMissingProfile) {
+    $null = Get-ShowcaseTaskName $Sid
+    $mount = $null
+    $hive = Open-ShowcaseUserHive $Sid
+    try {
+        if (-not $hive) {
+            $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$Sid'"
+            if (-not $profile) {
+                if ($AllowMissingProfile) { return }
+                throw 'The demo profile does not exist yet. Sign into the demo account once, then retry in elevated PowerShell.'
+            }
+            $ntuser = Join-Path $profile.LocalPath 'NTUSER.DAT'
+            if (-not (Test-Path -LiteralPath $ntuser -PathType Leaf)) { throw 'The demo account profile hive is unavailable.' }
+            $candidate = 'StillVoiceShowcase-' + [Guid]::NewGuid().ToString('N')
+            if ((Invoke-ShowcaseReg load $candidate $ntuser) -eq 0) {
+                $mount = $candidate
+                $hive = Open-ShowcaseUserHive $mount
+                if (-not $hive) { throw 'Could not open the mounted demo profile.' }
+            }
+            else {
+                # The profile may have become active between the first open and reg load.
+                $hive = Open-ShowcaseUserHive $Sid
+                if (-not $hive) { throw 'Could not mount the demo profile. Sign into that account once, then retry elevated.' }
+            }
+        }
+        & $Action $hive
+    }
+    finally {
+        try { if ($hive) { $hive.Dispose() } }
+        finally {
+            if ($mount -and (Invoke-ShowcaseReg unload $mount) -ne 0) {
+                throw "Windows could not unload the temporary showcase hive HKU\$mount."
+            }
+        }
+    }
+}
+
 function Save-ShowcaseWallpaper($Hive) {
     $previous = @(
         @{ Path = $script:ShowcaseDesktopKey; Name = 'Wallpaper' }

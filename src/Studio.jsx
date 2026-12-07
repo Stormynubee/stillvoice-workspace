@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Compass, ExternalLink, Flower2, LockKeyhole, RotateCcw, Search, Square } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Compass, ExternalLink, Flower2, Keyboard, LockKeyhole, RotateCcw, ScanFace, Search, Square } from 'lucide-react';
 import { version } from '../package.json';
 import { apps } from './core/workspace.mjs';
 import { sessionModes, webDestination } from './core/studio.mjs';
+import { MoodIcon } from './PaperIcons.jsx';
 import './studio.css';
 
 export const directions = [
   { id: 'left', name: 'Open Start', icon: ArrowLeft },
-  { id: 'right', name: 'Open Cirrus', icon: ArrowRight },
+  { id: 'right', name: 'Open Quill', icon: ArrowRight },
   { id: 'up', name: 'Scroll up', icon: ArrowUp },
   { id: 'down', name: 'Scroll down', icon: ArrowDown },
 ];
@@ -43,7 +44,7 @@ function Modes({ mode, applyMode, locked, toggleLock, t }) {
     <div className="studio-grid" role="group" aria-label={t('Session mode')}>
       {sessionModes.map(item => <button className="studio-card" key={item.id} data-tone={item.id} data-gesture
         aria-pressed={mode === item.id} onClick={() => applyMode(item)}>
-        <strong>{t(item.name)}</strong><small>{t(item.detail)}</small><span>{t(item.action)} <ChevronRight size={16}/></span>
+        <MoodIcon id={item.id}/><strong>{t(item.name)}</strong><small>{t(item.detail)}</small><span>{t(item.action)} <ChevronRight size={16}/></span>
       </button>)}
     </div>
     <button className="button" data-gesture onClick={toggleLock}><LockKeyhole size={17}/>{t(locked ? 'Exit Focus Lock' : 'Enter Focus Lock')}</button>
@@ -87,29 +88,59 @@ function Reset({ state, update, open, t }) {
 }
 
 function Guide({ media, lastDirection, open, overlayActive, t }) {
-  return <div className="studio-content">
+  const canPracticeDirections = media.inputEnabled && (media.mode === 'hand' || media.mode === 'face');
+  return <div className="studio-content guide-content">
     <div className="studio-hero"><Compass size={25}/><h1>{t('Guide')}</h1><p>{t('Learn the controls and try them at your own pace.')}</p></div>
-    <div className="studio-grid">
-      <section className="studio-section"><h2>{t('Hand control')}</h2>
-        <p>{t('Rest your fingers and move your palm gently to steer. Hold over a control to select it.')}</p>
-        <button className="button" data-gesture onClick={() => open('camera')}>{t('Open Camera')}</button>
-      </section>
-      <section className="studio-section"><h2>{t('Face control')}</h2>
-        <p>{t('Keep your face in view and move your head slightly to steer. A small nod can move the pointer up or down.')}</p>
-        <button className="button" data-gesture onClick={() => open('camera')}>{t('Open Camera')}</button>
-      </section>
-    </div>
+    <section className="studio-section guide-topic" aria-labelledby="guide-typing">
+      <h2 id="guide-typing"><Keyboard size={23} aria-hidden="true"/>{t('Accessible typing')}</h2>
+      <p>In <strong>Write</strong>, open <strong>Gesture keyboard</strong> and choose a layout. You can also start in <strong>Typing Practice</strong>, which keeps practice text separate from your drafts.</p>
+      <div className="guide-layouts">
+        <div><h3>Large groups</h3><p>Select the group that contains your letter, then select the letter. Choose <strong>Back to groups</strong> if you opened the wrong group.</p></div>
+        <div><h3>Full keyboard</h3><p>Select letters directly. With camera input, rest the pointer on a key to select it, or use a calibrated blink if that is your selection method.</p></div>
+        <div><h3>Switch scan</h3><p>Choose <strong>Start scanning</strong>. When the group you want is highlighted, press <kbd>Space</kbd> or <kbd>Enter</kbd>, then do the same for the letter. You can also use <strong>Select highlight</strong>.</p></div>
+      </div>
+      <details>
+        <summary data-gesture>Typing language, corrections, and scan speed</summary>
+        <ul className="guide-steps">
+          <li>Use <strong>Typing language</strong> to choose English, Hindi, or Odia. In Large groups and Full keyboard, use <strong>Backspace</strong> to remove the previous character, <strong>Undo</strong> to reverse an edit, and <strong>Phrases</strong> for common phrases.</li>
+          <li>In Switch scan, try a slower <strong>Scan speed</strong> if the highlight moves too quickly. Press <kbd>Esc</kbd> while the switch keyboard has focus to pause.</li>
+          <li>To use a camera as your switch, enable Hand or Face motion input first. Then choose a <strong>Camera direction</strong> and select <strong>Use camera switch</strong>. Center, pause, then move in that direction and hold briefly.</li>
+        </ul>
+      </details>
+      <div className="actions">
+        <button className="button primary" data-gesture onClick={() => open('typing')}>{t('Typing Practice')}</button>
+        <button className="button" data-gesture onClick={() => open('write')}>{t('Open Write')}</button>
+      </div>
+    </section>
+    <section className="studio-section guide-topic" aria-labelledby="guide-face">
+      <h2 id="guide-face"><ScanFace size={23} aria-hidden="true"/>{t('Face control')}</h2>
+      <p><strong>Face</strong> steers the pointer with small head movements. <strong>Gaze</strong> steers it with eye movements after calibration. Both use your camera.</p>
+      <ol className="guide-steps">
+        <li>Open <strong>Camera</strong>, choose <strong>Turn camera on</strong>, and select <strong>Face</strong> under Motion control. Sit so your face fits in the preview and wait for <strong>Tracking</strong>.</li>
+        <li>Look straight ahead and choose <strong>Recenter</strong>. Then choose <strong>Enable motion input</strong>. Turn or nod slightly to move the pointer.</li>
+        <li>With <strong>Dwell</strong> selected, rest the pointer over a control until it activates. Move away before selecting the same control again. Adjust <strong>Dwell timing</strong> in Camera if selections feel too fast or slow.</li>
+      </ol>
+      <div className="guide-layouts">
+        <div><h3>Gaze and blink</h3><p>For eye steering, choose <strong>Gaze</strong> and <strong>Calibrate gaze</strong>. Confirm that both eyes are open, look at each dot, then enable motion input. A calibration that does not pass leaves the last good alignment in place. If <strong>Check gaze alignment</strong> fails, calibrate again before gaze selection. If both eyes are not visible, use Face or switch scanning.</p></div>
+        <div><h3>Confirm with a blink</h3><p>In Face or Gaze, choose <strong>Calibrate blink</strong> and follow the prompts. Once <strong>Blink</strong> is available, select it. Aim at a control, briefly close both eyes together, then reopen to confirm. Ordinary blinks are ignored.</p></div>
+      </div>
+      <details>
+        <summary data-gesture>If the pointer drifts or stops responding</summary>
+        <p>Check that your face is visible and Tracking is active. Try <strong>Recenter</strong> in Face, or <strong>Check gaze alignment</strong> in Gaze. Write and Typing Practice have a <strong>Pause motion input</strong> control when motion is enabled. If tracking stays unreliable, switch to keyboard or switch scan, or use <strong>Turn camera off</strong>.</p>
+      </details>
+      <button className="button primary" data-gesture onClick={() => open('camera')}>{t('Open Camera')}</button>
+    </section>
+    <section className="studio-section"><h2>{t('Hand control')}</h2>
+      <p>{t('Rest your fingers and move your palm gently to steer. Hold over a control to select it.')}</p>
+      <button className="button" data-gesture onClick={() => open('camera')}>{t('Open Camera')}</button>
+    </section>
     <section className="studio-section">
       <h2>{t('Practice directional gestures')}</h2>
       <p>{t('Enable Hand or Face motion input from Camera, then return here. Center, pause, move one way and hold briefly. Come back to center before trying again.')}</p>
-      {media.inputEnabled && <button className="button" data-gesture onClick={() => media.setAir(!media.air)}>{t(media.air ? 'End practice' : 'Start practice')}</button>}
+      {canPracticeDirections && <button className="button" data-gesture onClick={() => media.setAir(!media.air)}>{t(media.air ? 'End practice' : 'Start practice')}</button>}
       <div className="studio-directions">{directions.map(({ id, name, icon: Icon }) => <span key={id} className={lastDirection === id ? 'detected' : ''}>
         <Icon size={18}/>{t(name)}</span>)}</div>
       {lastDirection && <small role="status">{t('Direction detected')} · {t(directions.find(item => item.id === lastDirection)?.name)}</small>}
-    </section>
-    <section className="studio-section"><h2>{t('Accessible typing')}</h2>
-      <p>{t('Write offers large groups, a full keyboard, and switch scanning. Try short writing sessions and compare speed and accuracy.')}</p>
-      <button className="button" data-gesture onClick={() => open('typing')}>{t('Typing Practice')}</button>
     </section>
     <section className="studio-section"><h2>{t('Keyboard shortcuts')}</h2>
       <dl className="studio-list"><dt><kbd>Ctrl + \</kbd></dt><dd>{t('Enter or exit Focus Lock')}</dd>
@@ -130,12 +161,13 @@ function About({ locked, t }) {
     return () => { active = false; };
   }, []);
   const rows = [
+    ['Founder', 'Hansraj Tiwari'],
     ['Workspace version', native?.version || version], ['System', native ? [native.os, native.release].join(' ') : 'Browser preview'],
     ['Architecture', native?.architecture], ['Logical processors', native?.cores ?? navigator.hardwareConcurrency],
     ['Memory', native?.memory ? native.memory + ' GB' : null], ['Electron', native?.electron],
     ['Focus Lock', locked ? 'On' : 'Off'],
   ].filter(([,value]) => value);
-  return <div className="studio-content"><div className="studio-hero"><Compass size={25}/><h1>{t('About PC')}</h1><p>StillVoice Workspace · Hansraj Tiwari</p></div>
+  return <div className="studio-content"><div className="studio-hero"><Compass size={25}/><h1>{t('About PC')}</h1><p>{t('Founder of StillVoice Workspace')}</p></div>
     <dl className="studio-list studio-section">{rows.map(([name, value]) => <div key={name}><dt>{t(name)}</dt><dd>{typeof value === 'string' ? t(value) : value}</dd></div>)}</dl>
   </div>;
 }

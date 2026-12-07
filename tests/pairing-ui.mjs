@@ -12,9 +12,15 @@ const fixture = `
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 import { usePairing, Connect, PhoneMode } from './src/connect/index.jsx';
+import { useStudyBridge } from './src/connect/useStudyBridge.jsx';
+import { createInitialState } from './src/core/workspace.mjs';
+let workspace = createInitialState();
 function Host() {
   const [value, setValue] = useState('');
   const [revision, setRevision] = useState(1);
+  const [stored, store] = useState(workspace);
+  const study = useStudyBridge({ state: () => workspace, save: next => { workspace = next; store(next); },
+    open: () => {}, available: true });
   const snapshot = {
     app: 'notes', documentId: 'note', revision,
     canEdit: true, canUndo: Boolean(value), canReadBack: true,
@@ -22,14 +28,21 @@ function Host() {
   };
   const pairing = usePairing({
     snapshot,
-    onCommand(command) {
+    studyView: study.viewFor,
+    onDisconnect: study.clear,
+    async onCommand(command, _snapshot, source) {
+      if (command.action === 'study') {
+        const result = await study.send(command.payload, source);
+        return { ...result, study: result };
+      }
       const next = command.action === 'insert' ? value + command.payload.text : '';
       setValue(next);
       setRevision(revision + 1);
       return { ok: true, snapshot: { ...snapshot, revision: revision + 1, selectionStart: next.length, selectionEnd: next.length } };
     },
   });
-  return <><Connect pairing={pairing} /><output data-testid="host-note">{value}</output></>;
+  return <><Connect pairing={pairing} study={study} /><output data-testid="host-note">{value}</output>
+    <output data-testid="capture">{JSON.stringify({ drafts: stored.drafts, tasks: stored.tasks, focus: stored.focus })}</output></>;
 }
 createRoot(document.getElementById('root')).render(location.pathname === '/phone' ? <PhoneMode /> : <Host />);
 `;
@@ -117,9 +130,39 @@ try {
   await phone.getByRole('button', { name: 'Undo on PC' }).click();
   await phone.getByText('Received on the PC.').waitFor();
   assert.equal(await host.getByTestId('host-note').textContent(), '');
+  const readCapture = async () => JSON.parse(await host.getByTestId('capture').textContent());
+  const baseline = await readCapture();
+  await phone.getByRole('button', { name: 'Use example request' }).click();
+  await phone.getByRole('button', { name: 'Preview request' }).click();
+  await phone.getByRole('heading', { name: 'Review before applying' }).waitFor();
+  assert.deepEqual(await readCapture(), baseline);
+  await phone.getByRole('button', { name: 'Edit preview' }).click();
+  await phone.getByLabel('Note title').fill('Evaporation comparison');
+  await phone.getByRole('button', { name: 'Update preview' }).click();
+  await phone.getByText('Evaporation comparison · Science', { exact: true }).waitFor();
+  await phone.getByRole('button', { name: 'Confirm Study action' }).click();
+  await phone.getByText('Note and linked Study task saved. Focus started.', { exact: true }).waitFor();
+  const saved = await readCapture();
+  assert.equal(saved.drafts.length, baseline.drafts.length + 1);
+  assert.equal(saved.tasks.length, baseline.tasks.length + 1);
+  assert.equal(saved.tasks.at(-1).draftId, saved.drafts.at(-1).id);
+  assert.equal(saved.drafts.at(-1).title, 'Evaporation comparison');
+  assert.equal(saved.focus.durationMs, 600_000);
+  await phone.getByRole('button', { name: 'Undo Study capture' }).click();
+  await phone.getByText('Note and any linked task undone. The timer was not changed.', { exact: true }).waitFor();
+  const restored = await readCapture();
+  assert.deepEqual(restored.drafts, baseline.drafts);
+  assert.deepEqual(restored.tasks, baseline.tasks);
+  assert.deepEqual(restored.focus, saved.focus);
+  await phone.getByLabel('Study request').fill('Pause focus');
+  await phone.getByRole('button', { name: 'Preview request' }).click();
+  await phone.getByRole('heading', { name: 'Review before applying' }).waitFor();
+  await host.getByRole('button', { name: 'Cancel preview' }).click();
+  await phone.getByRole('heading', { name: 'Review before applying' }).waitFor({ state: 'hidden' });
+  assert.deepEqual(await readCapture(), restored);
   await host.getByRole('button', { name: 'Disconnect' }).click();
   await phone.getByText('The session has ended. Pair again when you’re ready.').waitFor();
-  process.stdout.write('Chrome companion UI passed (QR, manual join, approval, insert, undo, and revoke).\n');
+  process.stdout.write('Chrome companion UI passed: join, approve, insert, edit/confirm/cancel Study capture, timer, undo, and revoke.\n');
 } finally {
   await browser.close();
 }

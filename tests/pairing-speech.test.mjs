@@ -58,7 +58,7 @@ test('uses private temporary files, returns normalized text, and cleans up after
     tempRoot,
     installed: () => true,
     async launch(executable, args, settings) {
-      assert.match(executable, /whisper-cli\.exe$/i);
+      assert.ok(executable.endsWith(process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli'));
       assert.equal(settings.windowsHide, true);
       assert.equal(settings.shell, false);
       assert.ok(settings.timeout <= 30_000);

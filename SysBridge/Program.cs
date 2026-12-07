@@ -11,7 +11,11 @@ return await StartAsync(args);
 static async Task<int> StartAsync(string[] arguments)
 {
     if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return 2;
-    _ = Win32.SetProcessDpiAwarenessContext(-4);
+    if (!Win32.UsePerMonitorV2())
+    {
+        Console.Error.WriteLine("SysBridge requires Per-Monitor V2 DPI awareness for physical window coordinates.");
+        return 2;
+    }
     var input = new JsonLines(Console.OpenStandardInput());
     var output = Console.Out;
 
@@ -79,7 +83,7 @@ static async Task RunProbeAsync(JsonLines input, TextWriter output)
 {
     var apps = new NativeApps();
     var windows = new NativeWindows(0, () => { });
-    await JsonLines.WriteAsync(output, BridgeProtocol.Event("ready", new { mode = "probe" }));
+    await JsonLines.WriteAsync(output, BridgeProtocol.Event("ready", new { mode = "probe", dpiAwareness = "PerMonitorV2" }));
     while (await input.ReadAsync() is { } line)
     {
         Request request;
@@ -141,8 +145,6 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
                     _ => "pulse"
                 }));
             }
-            else if (message == Win32.WmHotkey && parameter == Hotkeys.DisconnectId)
-                _ = events.Writer.TryWrite(new("disconnect"));
             else if (message == Win32.WmDisplayChange)
                 _ = events.Writer.TryWrite(new("display-change"));
         };
@@ -179,7 +181,6 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
                         if (owner.HasExited || now - lastPing > 7000) return;
                         if (disconnectAt != 0 && now - disconnectAt > 4000)
                         {
-                            session.DisconnectFailed();
                             disconnectAt = 0;
                         }
                         if (watchdog != null && now - lastRenew >= 900)
@@ -187,11 +188,10 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
                             await watchdog.RenewAsync();
                             lastRenew = now;
                         }
+                        if (session.Intercepting && snapshot != null && disconnectAt == 0)
+                            DesktopState.AnchorDock(snapshot.Dock);
                         if (session.Intercepting && Interlocked.Exchange(ref windowsDirty, 0) != 0)
                             await JsonLines.WriteAsync(output, BridgeProtocol.Event("windows-changed", windows.Refresh()));
-                        break;
-                    case "disconnect":
-                        if (!Disconnect()) await JsonLines.WriteAsync(output, BridgeProtocol.Event("disconnect-failed"));
                         break;
                     case "session-connected":
                     case "session-disconnected":
@@ -252,15 +252,17 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
                     var baseline = DesktopState.Capture(owner.Id, request.Target!, request.Dock!);
                     watchdog = await WatchdogClient.StartAsync(sid, baseline);
                     snapshot = baseline;
-                    await loop.InvokeAsync(hotkeys.Start);
+                    await loop.InvokeAsync(_ => hotkeys.Start());
                     DesktopState.Apply(baseline);
+                    await watchdog.EnableSwitchAsync();
                     session.Arm();
                     SetInterception();
                     return BridgeProtocol.Reply(request);
                 }
                 catch (Exception error) when (error is Win32Exception or IOException or InvalidDataException or TimeoutException or InvalidOperationException)
                 {
-                    Console.Error.WriteLine($"Could not arm the overlay: {error.Message}");
+                    Console.Error.WriteLine($"Could not arm the overlay: {error.Message} " +
+                        DesktopState.DescribeDock(owner.Id, request.Dock!, snapshot?.Dock));
                     await RestoreAsync(hotkeys);
                     return BridgeProtocol.Error("arm-failed", request.Id);
                 }
@@ -268,7 +270,7 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
                 if (!session.Intercepting) return BridgeProtocol.Error("overlay-disabled", request.Id);
                 var result = request.Command switch
                 {
-                    "disconnect" => Disconnect() ? null : "disconnect-failed",
+                    "disconnect" => await DisconnectAsync() ? null : "disconnect-failed",
                     "launch-app" => apps.Launch(request.Target!),
                     "activate-window" => windows.Activate(request.Target!),
                     _ => "invalid-request"
@@ -277,9 +279,9 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
         }
     }
 
-    private bool Disconnect()
+    private async Task<bool> DisconnectAsync()
     {
-        if (!SessionSwitch.Request(session)) return false;
+        if (watchdog == null || !await watchdog.DisconnectAsync()) return false;
         disconnectAt = Environment.TickCount64;
         return true;
     }
@@ -291,7 +293,7 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
         session.Disarm();
         SetInterception();
         if (snapshot == null) return;
-        try { await loop.InvokeAsync(hotkeys.Stop); }
+        try { await loop.InvokeAsync(_ => hotkeys.Stop()); }
         finally
         {
             var state = snapshot;

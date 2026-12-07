@@ -10,7 +10,6 @@ internal sealed class Hotkeys(Action<string> intent, Func<bool> enabled)
     private readonly ShortcutKeys keys = new();
     private nint hook;
     private Win32.KeyboardProc? procedure;
-    private uint registration;
 
     internal static void Register(nint hwnd, int id, uint key)
     {
@@ -18,29 +17,17 @@ internal sealed class Hotkeys(Action<string> intent, Func<bool> enabled)
             throw new Win32Exception(Marshal.GetLastWin32Error(), "The required StillVoice shortcut is unavailable.");
     }
 
-    internal void Start(nint hwnd)
+    internal void Start()
     {
-        Register(hwnd, DisconnectId, 0x57);
-        registration = 1;
-        try
-        {
-            procedure = OnKey;
-            hook = Win32.SetWindowsHookEx(13, procedure, Win32.GetModuleHandle(null), 0);
-            if (hook == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
-        }
-        catch
-        {
-            Stop(hwnd);
-            throw;
-        }
+        procedure = OnKey;
+        hook = Win32.SetWindowsHookEx(13, procedure, Win32.GetModuleHandle(null), 0);
+        if (hook == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
     }
 
-    internal void Stop(nint hwnd)
+    internal void Stop()
     {
         if (hook != 0) _ = Win32.UnhookWindowsHookEx(hook);
-        if (registration != 0) _ = Win32.UnregisterHotKey(hwnd, DisconnectId);
         hook = 0;
-        registration = 0;
         keys.Reset();
         GC.KeepAlive(procedure);
     }

@@ -213,6 +213,32 @@ async function checkCamera({ useFixture }) {
     assert.equal(capture.constraints[0].audio, false)
     assert.deepEqual(capture.states, ['ended'])
     assert.equal(capture.previewCleared, true)
+    if (useFixture) await page.evaluate(() => { window.cameraFixtureMode = 'face' })
+    const callsBeforeAffectPreview = await page.evaluate(() => window.cameraConstraints.length)
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await page.getByRole('button', { name: 'All apps', exact: true }).click()
+    await page.getByRole('button', { name: 'Affect Check', exact: true }).click()
+    const affect = page.getByRole('region', { name: 'Affect Check window' })
+    const liveInputs = affect.getByRole('region', { name: 'Live inputs', exact: true })
+    await liveInputs.getByRole('button', { name: 'Show preview', exact: true }).click()
+    await liveInputs.getByText('Camera connected', { exact: false }).waitFor({ timeout: 15000 })
+    await page.waitForFunction(() => document.querySelector('.affect-camera-preview video')?.videoWidth > 0, { timeout: 15000 })
+    assert.equal(await page.evaluate(() => window.cameraConstraints.length), callsBeforeAffectPreview + 1,
+      'Affect preview uses one camera stream rather than opening a parallel capture')
+    if (useFixture) {
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('.affect-camera-preview canvas')
+        return canvas?.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 3 && value > 0)
+      }, { timeout: 15000 })
+      await liveInputs.getByRole('button', { name: 'Hide face mesh', exact: true }).click()
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('.affect-camera-preview canvas')
+        return !canvas?.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 3 && value > 0)
+      })
+    }
+    await liveInputs.getByRole('button', { name: 'Hide preview', exact: true }).click()
+    await liveInputs.locator('.affect-device-state').getByText('Camera off', { exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => window.cameraTestStreams.at(-1).getVideoTracks().every(track => track.readyState === 'ended')), true)
     console.log(`Camera passed with ${useFixture ? 'generated hand and face fixtures, including dwell' : 'Chromium fake device'}; Hand: ${hand}; Face: ${face}.`)
   } finally {
     await context.close()

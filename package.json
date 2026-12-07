@@ -1,11 +1,11 @@
 {
   "name": "stillvoice-workspace",
   "productName": "StillVoice Workspace",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "private": true,
-  "description": "An accessible study desktop with touchless controls and StillVoice breaks.",
-  "author": "StillVoice Workspace",
+  "description": "An accessible study desktop with touchless controls and StillVoice breaks. Founded by Hansraj Tiwari.",
+  "author": "Hansraj Tiwari",
   "main": "desktop/main.mjs",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 3000 --strictPort",
@@ -13,22 +13,33 @@
     "serve": "node server/index.mjs",
     "start": "npm run build && electron .",
     "make": "powershell.exe -NoProfile -File scripts/Build-WindowsRelease.ps1",
+    "make:portable": "node scripts/Build-PortableRelease.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "node tests/workspace.e2e.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.32",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "discord.js": "14.28.1",
     "lucide-react": "^0.468.0",
+    "node-pty": "1.1.0",
+    "onnxruntime-node": "^1.31.1",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "sherpa-onnx-node": "2.0.3"
   },
   "devDependencies": {
     "@electron-forge/cli": "^7.8.1",
+    "@electron-forge/maker-deb": "7.11.2",
+    "@electron-forge/maker-dmg": "7.11.2",
+    "@electron-forge/maker-rpm": "7.11.2",
     "@electron-forge/maker-squirrel": "^7.8.1",
     "@vitejs/plugin-react": "^5.1.1",
     "electron": "^45.6.1",
+    "esbuild": "0.28.2",
     "playwright": "^1.56.1",
     "vite": "^7.2.2"
   }

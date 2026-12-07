@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Square, Volume2 } from 'lucide-react'
 import { localReadbackVoice, readbackChunks } from './reader-speech.mjs'
 
-export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBack, speechActive, readbackVolume = 0.55 }) {
+export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBack, speechActive,
+  readbackVolume = 0.55, language, t = label => label }) {
   const current = useRef(null)
   const [reading, setReading] = useState(false)
   const [status, setStatus] = useState('')
@@ -11,7 +12,7 @@ export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBac
     const run = current.current
     if (!run) return
     current.current = null
-    run.synthesis.cancel()
+    try { run.synthesis.cancel() } finally { run.release?.() }
     setReading(false)
     setStatus(message)
   }, [])
@@ -24,7 +25,7 @@ export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBac
       globalThis.removeEventListener('stillvoice:stop-readback', interrupt)
       const run = current.current
       current.current = null
-      run?.synthesis.cancel()
+      try { run?.synthesis.cancel() } finally { run?.release?.() }
     }
   }, [stop])
 
@@ -39,18 +40,22 @@ export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBac
       setStatus('Readback is unavailable in this browser. The text is available on screen.')
       return
     }
-    const voice = localReadbackVoice(synthesis.getVoices(), navigator.language)
+    const voices = synthesis.getVoices()
+    const family = value => value.toLowerCase().split('-')[0]
+    const voice = localReadbackVoice(language ? voices.filter(voice => family(voice.lang) === family(language)) : voices,
+      language || navigator.language)
     if (!voice) {
       setStatus('No local voice is available. The text is available on screen.')
       return
     }
     const chunks = readbackChunks(text)
     if (!chunks.length) return
-    if (beforeReadBack?.() === false) {
+    const release = beforeReadBack?.()
+    if (release === false) {
       setStatus('Stop the current audio input before reading aloud.')
       return
     }
-    const run = { synthesis, index: 0, utterance: null }
+    const run = { synthesis, index: 0, utterance: null, release: typeof release === 'function' ? release : null }
     current.current = run
     setReading(true)
     setStatus('Reading aloud on this device.')
@@ -59,6 +64,7 @@ export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBac
       if (current.current !== run) return
       if (run.index >= chunks.length) {
         current.current = null
+        run.release?.()
         setReading(false)
         setStatus('Finished reading.')
         return
@@ -72,6 +78,7 @@ export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBac
       utterance.onerror = (event) => {
         if (current.current !== run) return
         current.current = null
+        run.release?.()
         setReading(false)
         setStatus(['canceled', 'interrupted'].includes(event.error)
           ? 'Reading stopped.' : 'The local voice could not read this text. Try again or read it on screen.')
@@ -80,6 +87,7 @@ export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBac
         synthesis.speak(utterance)
       } catch {
         current.current = null
+        run.release?.()
         setReading(false)
         setStatus('The local voice could not read this text. Try again or read it on screen.')
       }
@@ -87,14 +95,14 @@ export default function ReaderSpeech({ text, label = 'Read aloud', beforeReadBac
     next()
   }
 
-  if (!text?.trim()) return null
+  if (!reading && !text?.trim() && !status) return null
   return (
     <div className="tool-toolbar tool-reader-speech">
-      <button className="button secondary" data-gesture onClick={reading ? () => stop() : read} disabled={!reading && speechActive}>
+      {(reading || text?.trim()) && <button className="button secondary" data-gesture onClick={reading ? () => stop() : read} disabled={!reading && speechActive}>
         {reading ? <Square size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
-        {reading ? 'Stop reading' : label}
-      </button>
-      <p className="tool-status" role="status">{speechActive && !status ? 'Stop dictation before reading aloud.' : status}</p>
+        {t(reading ? 'Stop reading' : label)}
+      </button>}
+      <p className="tool-status" role="status">{t(speechActive && !status ? 'Stop dictation before reading aloud.' : status)}</p>
     </div>
   )
 }

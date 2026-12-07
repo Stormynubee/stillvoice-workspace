@@ -13,6 +13,25 @@ internal sealed record MonitorState(string Device, Rect Bounds, Rect Work);
 
 internal static class DesktopGeometry
 {
+    internal static Rect PlaceDock(Rect monitor, Rect requested)
+    {
+        var height = requested.Bottom - requested.Top;
+        if (height <= 0 || height > (monitor.Bottom - monitor.Top) / 4 ||
+            Math.Max(monitor.Left, requested.Left) >= Math.Min(monitor.Right, requested.Right) ||
+            Math.Max(monitor.Top, requested.Top) >= Math.Min(monitor.Bottom, requested.Bottom))
+            throw new InvalidDataException("The dock must overlap its monitor and be a thin strip.");
+
+        // Electron starts the window in DIPs. Preserve its measured physical height and take
+        // both horizontal edges and the bottom edge directly from the Win32 monitor.
+        return new Rect(monitor.Left, monitor.Bottom - height, monitor.Right, monitor.Bottom);
+    }
+
+    internal static Rect WindowBoundsForFrame(Rect targetFrame, Rect measuredWindow, Rect measuredFrame) => new(
+        targetFrame.Left - (measuredFrame.Left - measuredWindow.Left),
+        targetFrame.Top - (measuredFrame.Top - measuredWindow.Top),
+        targetFrame.Right + (measuredWindow.Right - measuredFrame.Right),
+        targetFrame.Bottom + (measuredWindow.Bottom - measuredFrame.Bottom));
+
     internal static Rect ReserveDock(Rect bounds, Rect work, Rect dock)
     {
         if (!bounds.Contains(work) || !bounds.Contains(dock) || dock.Left != bounds.Left ||

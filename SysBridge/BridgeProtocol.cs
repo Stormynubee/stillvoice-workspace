@@ -53,7 +53,7 @@ internal static class BridgeProtocol
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly HashSet<string> NoArguments = new(StringComparer.Ordinal)
     {
-        "ping", "list-apps", "list-windows", "disconnect", "recover", "release", "telemetry-status"
+        "ping", "list-apps", "list-windows", "disconnect", "enable-switch", "recover", "release", "telemetry-status"
     };
 
     internal static Request Parse(string line)

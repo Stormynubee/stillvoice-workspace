@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { commandMatchesDocument, pairRequest, pairingError } from './protocol.mjs';
 
-export function usePairing({ snapshot, onCommand }) {
-  const latest = useRef({ snapshot, onCommand });
+export function usePairing({ snapshot, onCommand, onDisconnect, studyView }) {
+  const latest = useRef({ snapshot, onCommand, onDisconnect, studyView });
   useLayoutEffect(() => {
-    latest.current = { snapshot, onCommand };
-  }, [snapshot, onCommand]);
+    latest.current = { snapshot, onCommand, onDisconnect, studyView };
+  }, [snapshot, onCommand, onDisconnect, studyView]);
   const [session, setSession] = useState(null);
   const [pending, setPending] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -19,6 +19,7 @@ export function usePairing({ snapshot, onCommand }) {
   const disconnect = useCallback(async () => {
     const token = active.current;
     active.current = null;
+    if (token) latest.current.onDisconnect?.('lan:' + token);
     setSession(null);
     setPending(null);
     setConnected(false);
@@ -73,6 +74,7 @@ export function usePairing({ snapshot, onCommand }) {
   useEffect(() => {
     const token = session?.hostToken;
     if (!token) return undefined;
+    const source = 'lan:' + token;
     let stopped = false;
     let timeout;
     function isCurrent() {
@@ -80,10 +82,11 @@ export function usePairing({ snapshot, onCommand }) {
     }
     async function sync() {
       try {
-        const update = await pairRequest('host/sync', { snapshot: latest.current.snapshot }, token);
+        const update = await pairRequest('host/sync', { snapshot: latest.current.snapshot, study: latest.current.studyView?.(source) }, token);
         if (!isCurrent()) return;
         setPending(update.pending);
         setConnected(update.connected);
+        if (!update.connected) latest.current.onDisconnect?.(source);
         setError('');
         for (const command of update.commands) {
           if (!isCurrent()) return;
@@ -92,15 +95,16 @@ export function usePairing({ snapshot, onCommand }) {
             const current = latest.current;
             try {
               result = commandMatchesDocument(command, current.snapshot)
-                ? await current.onCommand?.(command, current.snapshot)
+                ? await current.onCommand?.(command, current.snapshot, source)
                 : { ok: false, error: 'stale_document' };
             } catch {
               result = { ok: false, error: 'command_failed' };
             }
             if (!isCurrent()) return;
+            const study = result?.study ? { ok: result.study.ok, message: result.study.message } : undefined;
             result = result?.ok === true
-              ? { ok: true, snapshot: result.snapshot }
-              : { ok: false, error: result?.error || 'unavailable' };
+              ? { ok: true, snapshot: result.snapshot, study }
+              : { ok: false, error: result?.error || 'unavailable', study };
             processed.current.set(command.id, result);
             if (processed.current.size > 1024) processed.current.delete(processed.current.keys().next().value);
           }
@@ -108,12 +112,15 @@ export function usePairing({ snapshot, onCommand }) {
             id: command.id,
             ok: result.ok,
             error: result.error,
+            study: result.study,
+            studyView: latest.current.studyView?.(source),
             snapshot: result.snapshot ?? latest.current.snapshot,
           }, token);
           if (isCurrent()) setLastCommand({ action: command.action, ok: result.ok });
         }
       } catch (requestError) {
         if (!isCurrent()) return;
+        latest.current.onDisconnect?.(source);
         if (requestError.message === 'session_closed') {
           active.current = null;
           setSession(null);

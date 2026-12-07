@@ -21,10 +21,7 @@ if (-not (Test-ShowcaseAdministrator)) {
     return
 }
 
-$user = Get-LocalUser -Name $manifest.AccountName
-if ($user.SID.Value -ne $manifest.Sid -or $manifest.Sid -eq (Get-CurrentShowcaseSid)) {
-    throw 'The deployment is not bound to a separate local demo account.'
-}
+Assert-ShowcaseDemoTarget $manifest
 $task = Get-BoundShowcaseTask $manifest
 if ($task -and $task.State -ne 'Disabled') {
     Disable-ScheduledTask -TaskName $taskName -TaskPath '\' | Out-Null
@@ -70,41 +67,15 @@ do {
 } while ([DateTime]::UtcNow -lt $deadline)
 if ($recovery.Count) { Write-Warning 'Recovery is still active. Use Ctrl+Alt+Delete to sign out of the demo session if Explorer stays hidden.' }
 
-$users = [Microsoft.Win32.Registry]::Users
-$mounted = $false
-$hiveName = $manifest.Sid
-$reg = Join-Path $env:SystemRoot 'System32\reg.exe'
-$hive = $users.OpenSubKey($hiveName, $true)
-if (-not $hive) {
-    $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$($manifest.Sid)'"
-    if ($profile) {
-        $ntuser = Join-Path $profile.LocalPath 'NTUSER.DAT'
-        if (-not (Test-Path -LiteralPath $ntuser -PathType Leaf)) { throw 'The demo account profile hive is unavailable.' }
-        $hiveName = 'StillVoiceRollback-' + [Guid]::NewGuid().ToString('N')
-        & $reg load "HKU\$hiveName" $ntuser | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'Could not open the offline demo profile. Sign into the demo account and run rollback there.' }
-        $mounted = $true
-    }
-}
-try {
-    if ($mounted) {
-        $hive = $users.OpenSubKey($hiveName, $true)
-        if (-not $hive) { throw 'Could not open the mounted demo profile.' }
-    }
-    if ($hive) {
-        # Reset the escape routes even if the wallpaper backup has been changed.
-        Set-ShowcaseRegistryValue $hive $script:ShowcaseProfileKey 'Prepared' 0 DWord
-        Set-ShowcaseRegistryValue $hive $script:ShowcasePolicyKey 'DisableLockWorkstation' 0 DWord
-        Set-ShowcaseRegistryValue $hive $script:ShowcaseExplorerKey 'HideIcons' 0 DWord
-        Restore-ShowcaseWallpaper $hive
-    }
-}
-finally {
-    if ($hive) { $hive.Dispose() }
-    if ($mounted) {
-        & $reg unload "HKU\$hiveName" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'The demo profile was updated but Windows could not unload its temporary hive.' }
-    }
-}
+Invoke-WithShowcaseUserHive $manifest.Sid {
+    param($hive)
+    $policy = $hive.OpenSubKey($script:ShowcasePolicyKey, $true)
+    try { if ($policy) { $policy.DeleteValue('DisableLockWorkstation', $false) } }
+    finally { if ($policy) { $policy.Dispose() } }
+
+    Set-ShowcaseRegistryValue $hive $script:ShowcaseProfileKey 'Prepared' 0 DWord
+    Set-ShowcaseRegistryValue $hive $script:ShowcaseExplorerKey 'HideIcons' 0 DWord
+    Restore-ShowcaseWallpaper $hive
+} -AllowMissingProfile
 Write-Host 'Rollback complete. Sign out and back into the demo account to refresh the wallpaper and desktop icons.'
 Write-Host 'If you enabled Sysinternals Autologon separately, open Autologon64.exe and select Disable.'

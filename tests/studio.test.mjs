@@ -17,8 +17,8 @@ test('web search uses HTTPS and blocks local, credentialed and unsafe URLs', () 
   assert.equal(webDestination('https://user@example.com'), null);
   assert.equal(webDestination('example.com'), 'https://example.com/');
 });
-test('modes provide different actions and all point to workspace routes', () => {
-  assert.deepEqual(sessionModes.map(mode => mode.app), ['focus', 'reset', 'write', 'study']);
+test('Focus and Reset open their tools while Gentle and Everyday open their home layouts', () => {
+  assert.deepEqual(sessionModes.map(mode => mode.app), ['focus', 'reset', null, null]);
 });
 test('direction cues require a centered pause, a clear hold and a return', () => {
   const cue = createDirectionalGesture();

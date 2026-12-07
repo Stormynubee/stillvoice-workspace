@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyAttendanceMark, findRoll, migrateCampusAttendance, projectAttendance } from '../src/core/attendance.mjs';
-import { cosine, decodeDetections, fitSimilarity, nonMaximumSuppression, FACE_TEMPLATE } from '../desktop/attendance-geometry.mjs';
+import { cosine, decodeDetections, fitSimilarity, nonMaximumSuppression, FACE_TEMPLATE, MATCH_COSINE, RECALL_MARGIN, recallStudent } from '../desktop/attendance-geometry.mjs';
 
 test('migration keeps historical marks and exposes duplicate rolls', () => {
   const migrated = migrateCampusAttendance({
@@ -32,6 +32,19 @@ test('a kiosk can mark present once and cannot replace a teacher mark', () => {
   assert.equal(blocked.result, 'blocked');
   assert.equal(blocked.marks, marks);
   assert.equal(applyAttendanceMark(marks, { day: '2026-12-07', studentId: 'a', status: 'absent', source: 'kiosk', at: 30 }).result, 'invalid');
+});
+
+test('name recall accepts one clear student and refuses a close pair', () => {
+  assert.deepEqual(recallStudent([{ id: 'a', name: 'Asha Nayak', roll: '12', score: 0.83 }]), { id: 'a', name: 'Asha Nayak', roll: '12' });
+  assert.equal(recallStudent([{ id: 'a', name: 'Asha Nayak', roll: '12', score: MATCH_COSINE - 0.01 }]), null);
+  assert.equal(recallStudent([
+    { id: 'a', name: 'Asha Nayak', roll: '12', score: 0.84 },
+    { id: 'b', name: 'Neel Das', roll: '13', score: 0.84 - RECALL_MARGIN + 0.01 },
+  ]), null);
+  assert.deepEqual(recallStudent([
+    { id: 'b', name: 'Neel Das', roll: '13', score: 0.5 },
+    { id: 'a', name: 'Asha Nayak', roll: '12', score: 0.7 },
+  ]), { id: 'a', name: 'Asha Nayak', roll: '12' });
 });
 
 test('face alignment and detection keep one clear face', () => {

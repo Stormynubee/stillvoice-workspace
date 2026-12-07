@@ -88,4 +88,72 @@ test('staff authorization, one-time migration, and kiosk checks do not overwrite
   await host.handle('removeTemplate', { studentId: 'asha' }, 'staff');
   assert.equal((await host.handle('kioskBegin', { roll: '12' }, 'kiosk')).code, 'ask');
   assert.equal(host.status().marks['2026-12-07'].asha, 'present');
+  assert.match(matched.message, /Asha Nayak · 12/);
+});
+
+test('class recall returns the enrolled name and refuses a different or close face', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'stillvoice-attendance-recall-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const embeddingFor = marker => {
+    const values = Array.from({ length: 128 }, () => 0);
+    if (marker === 1) values[0] = 1;
+    else if (marker === 2) values[1] = 1;
+    else if (marker === 5) { values[0] = 1; values[1] = 0.9; }
+    else if (marker === 6) { values[0] = 0.9; values[1] = 1; }
+    else if (marker === 7) { values[0] = 1; values[1] = 0.95; }
+    else values[4] = 1;
+    return values;
+  };
+  const safeStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: text => Buffer.from(Buffer.from(text).map(value => value ^ 0x5a)),
+    decryptString: bytes => Buffer.from(bytes).map(value => value ^ 0x5a).toString(),
+  };
+  const host = await createAttendanceHost({
+    directory, safeStorage, today: () => '2026-12-07', platform: 'win32',
+    async recognize(rgba) {
+      if (rgba[0] === 9) return { faces: 2, embedding: null, reason: 'many' };
+      if (rgba[0] === 8) return { faces: 0, embedding: null, reason: 'far' };
+      if (!rgba[0]) return { faces: 0, embedding: null, reason: 'light' };
+      return { faces: 1, embedding: embeddingFor(rgba[0]) };
+    },
+  });
+  assert.equal((await host.handle('setup', { passphrase: 'classroom' }, 'staff')).ok, true);
+  assert.match((await host.handle('recall', { className: '10A', ...image(9) }, 'staff')).message, /one person/);
+  assert.match((await host.handle('recall', { className: '10A', ...image(8) }, 'staff')).message, /closer/);
+  assert.match((await host.handle('recall', { className: '10A', ...image(0) }, 'staff')).message, /light/);
+  const people = [
+    ...roster,
+    { id: 'meera', name: 'Meera Sen', className: '10B', roll: '4' },
+  ];
+  await host.handle('sync', { roster: people, attendance: {} }, 'staff');
+  async function enroll(studentId, marker) {
+    const started = await host.handle('enrollStart', { studentId }, 'staff');
+    for (let count = 0; count < 3; count += 1) await host.handle('enrollFrame', { enrollmentId: started.enrollmentId, ...image(marker) }, 'staff');
+    return host.handle('enrollFinish', { enrollmentId: started.enrollmentId }, 'staff');
+  }
+  const saved = await enroll('asha', 1);
+  assert.match(saved.message, /Face saved for Asha Nayak/);
+  await enroll('neel', 2);
+  await enroll('meera', 1);
+  const named = await host.handle('recall', { className: '10A', ...image(1) }, 'staff');
+  assert.equal(named.code, 'named');
+  assert.equal(named.name, 'Asha Nayak');
+  assert.equal(named.roll, '12');
+  assert.equal(host.status().marks['2026-12-07'], undefined);
+  const otherClass = await host.handle('recall', { className: '10b', ...image(1) }, 'staff');
+  assert.equal(otherClass.name, 'Meera Sen');
+  const different = await host.handle('recall', { className: '10A', ...image(4) }, 'staff');
+  assert.equal(different.code, 'unknown');
+  assert.equal(different.message, 'Not recognized');
+  await enroll('asha', 5);
+  await enroll('neel', 6);
+  const close = await host.handle('recall', { className: '10A', ...image(7) }, 'staff');
+  assert.equal(close.code, 'unknown');
+  assert.equal(close.message, 'Not recognized');
+  assert.equal(host.status().marks['2026-12-07'], undefined);
+  const stored = await readFile(join(directory, 'attendance.json'), 'utf8');
+  assert.equal(stored.includes('"vector"'), false);
+  assert.equal(stored.includes('sface'), false);
+  assert.equal(stored.includes('classroom'), false);
 });

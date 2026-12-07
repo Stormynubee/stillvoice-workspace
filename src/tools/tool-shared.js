@@ -1,36 +1,55 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { activeRecovery, recordsDatabase } from '../core/profile-scope.mjs'
 
 let databasePromise
 
+export function openFilesDatabase(profileId, invalidate = () => {}) {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) {
+      reject(new Error('Local file storage is unavailable in this browser.'))
+      return
+    }
+    const request = indexedDB.open(recordsDatabase(profileId), 3)
+    request.onupgradeneeded = () => {
+      for (const name of ['documents', 'recordings', 'wallpapers', 'journal']) {
+        if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: 'id' })
+      }
+    }
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = () => {
+        db.close()
+        invalidate()
+      }
+      resolve(db)
+    }
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => reject(new Error('Another workspace window is using local file storage.'))
+  })
+}
+
 function database() {
   if (!databasePromise) {
-    databasePromise = new Promise((resolve, reject) => {
-      if (!globalThis.indexedDB) {
-        reject(new Error('Local file storage is unavailable in this browser.'))
-        return
-      }
-      const request = indexedDB.open('stillvoice-local-files', 2)
-      request.onupgradeneeded = () => {
-        for (const name of ['documents', 'recordings', 'wallpapers']) {
-          if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: 'id' })
-        }
-      }
-      request.onsuccess = () => {
-        const db = request.result
-        db.onversionchange = () => {
-          db.close()
-          databasePromise = undefined
-        }
-        resolve(db)
-      }
-      request.onerror = () => reject(request.error)
-      request.onblocked = () => reject(new Error('Another workspace window is using local file storage.'))
-    }).catch((error) => {
+    databasePromise = openFilesDatabase(activeRecovery?.id, () => { databasePromise = undefined }).catch((error) => {
       databasePromise = undefined
       throw error
     })
   }
   return databasePromise
+}
+
+export async function fileSnapshot(provided) {
+  const db = provided ?? await database()
+  return new Promise((resolve, reject) => {
+    const keys = ['documents', 'recordings', 'wallpapers', 'journal']
+    const tx = db.transaction(keys, 'readonly')
+    const requests = keys.map(key => {
+      const store = tx.objectStore(key)
+      return key === 'journal' ? store.get('journal') : store.getAll()
+    })
+    tx.oncomplete = () => resolve(Object.fromEntries(keys.map((key, index) => [key, requests[index].result])))
+    tx.onabort = () => reject(tx.error || new Error('Could not read the local workspace files.'))
+  })
 }
 
 async function storageAction(storeName, mode, operate) {
@@ -47,6 +66,37 @@ export const listRecords = (store) => storageAction(store, 'readonly', (items) =
 export const findRecord = (store, id) => storageAction(store, 'readonly', (items) => items.get(id))
 export const storeRecord = (store, record) => storageAction(store, 'readwrite', (items) => items.put(record))
 export const removeRecord = (store, id) => storageAction(store, 'readwrite', (items) => items.delete(id))
+
+export function addRecords(store, records) {
+  if (!records.length) return Promise.resolve()
+  return storageAction(store, 'readwrite', items => {
+    let last
+    for (const record of records) last = items.add(record)
+    return last
+  })
+}
+
+export async function updateRecord(storeName, id, update) {
+  const db = await database()
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(storeName, 'readwrite')
+    const store = transaction.objectStore(storeName)
+    const read = store.get(id)
+    let result
+    let failure
+    read.onsuccess = () => {
+      try {
+        result = update(read.result)
+        if (result !== read.result) store.put(result)
+      } catch (error) {
+        failure = error
+        transaction.abort()
+      }
+    }
+    transaction.oncomplete = () => resolve(result)
+    transaction.onabort = () => reject(failure || transaction.error || new Error('Local storage could not save the change.'))
+  })
+}
 
 export function useLocalRecords(store) {
   const [records, setRecords] = useState([])

@@ -10,9 +10,14 @@ function session(args) {
   const child = spawn(executable, args, { windowsHide: true });
   const exit = once(child, 'exit');
   const messages = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  child.stderr.on('data', message => process.stderr.write(message));
+  let diagnostics = '';
+  child.stderr.on('data', message => {
+    diagnostics += message.toString();
+    process.stderr.write(message);
+  });
   return {
     child, exit,
+    get diagnostics() { return diagnostics; },
     async read() {
       const signal = AbortSignal.timeout(8000);
       const result = await Promise.race([messages.next(), once(signal, 'abort').then(() => {
@@ -29,7 +34,9 @@ function session(args) {
 
 const bridge = session(['--probe']);
 try {
-  assert.equal((await bridge.read()).event, 'ready');
+  const ready = await bridge.read();
+  assert.equal(ready.event, 'ready');
+  assert.equal(ready.data.dpiAwareness, 'PerMonitorV2');
   bridge.send('probe', 'ping');
   assert.equal((await bridge.read()).ok, true);
   bridge.child.stdin.write('invalid-json\n');
@@ -93,6 +100,7 @@ if (demoTestSid) {
     assert.equal((await unarmed.read()).ok, true);
     unarmed.child.stdin.end();
     assert.deepEqual(await unarmed.exit, [0, null]);
+    assert.match(unarmed.diagnostics, /Requested dock \(px\):.+monitor bounds \(px\):/);
     console.log('PASS real Win32 message loop and session subscription; invalid windows cannot arm or disconnect');
   } finally {
     unarmed.child.kill();

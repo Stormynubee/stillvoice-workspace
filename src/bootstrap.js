@@ -1,6 +1,7 @@
 import { localize, languageInfo } from './core/shell.mjs';
 import { bootIntroDelay } from './core/boot-timing.mjs';
 import { version } from '../package.json';
+import { activeRecovery, workspaceKey } from './core/profile-scope.mjs';
 
 const root = document.getElementById('root');
 const splash = document.getElementById('startup');
@@ -14,15 +15,25 @@ const phone = location.pathname.replace(/\/$/, '') === '/phone';
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let storedSettings;
 try {
-  storedSettings = JSON.parse(localStorage.getItem('stillvoice.workspace.v1'))?.settings;
+  storedSettings = JSON.parse(localStorage.getItem(workspaceKey(activeRecovery?.id)))?.settings;
 } catch { /* A damaged setting should never block startup. */ }
 
 const savedReduced = storedSettings?.reducedMotion === true;
 const language = languageInfo(storedSettings?.language).id;
 const t = label => localize(language, label);
 document.documentElement.lang = language;
-for (const element of splash.querySelectorAll('[data-boot-label], #startup-heading, .startup-intro, .mood-text > *, .breath-word span, .breath-note, #boot-continue, #boot-skip, #boot-retry')) {
+for (const element of splash.querySelectorAll('[data-boot-label], #startup-heading, .startup-intro, .mood-text > *, .breath-note, #boot-continue, #boot-skip, #boot-retry')) {
   element.textContent = t(element.textContent.trim());
+}
+for (const credit of splash.querySelectorAll('.boot-byline, .startup-credit')) {
+  const phrase = t('Founded by Hansraj Tiwari');
+  const name = 'Hansraj Tiwari';
+  const index = phrase.indexOf(name);
+  const strong = document.createElement('strong');
+  strong.textContent = name;
+  credit.replaceChildren();
+  if (index < 0) credit.textContent = phrase;
+  else credit.append(phrase.slice(0, index), strong, phrase.slice(index + name.length));
 }
 
 let paused = phone || savedReduced;
@@ -36,11 +47,16 @@ if (phone) {
   splash.setAttribute('aria-label', 'Opening phone companion');
 } else {
   const prelude = document.getElementById('boot-prelude');
+  const content = splash.querySelector('.startup-content');
   const duration = bootIntroDelay(savedReduced || systemMotion.matches);
   document.title = 'StillVoice Workspace ' + version;
-  prelude.querySelector('[data-app-version]').textContent = 'v' + version;
+  for (const label of splash.querySelectorAll('[data-app-version]')) label.textContent = 'v' + version;
   splash.style.setProperty('--boot-duration', duration + 'ms');
+  content.addEventListener('animationend', event => {
+    if (event.target === content && event.animationName === 'checkin-arrive') splash.classList.remove('checkin-entering');
+  });
   function reveal(moveFocus = false) {
+    if (!paused && !systemMotion.matches) splash.classList.add('checkin-entering');
     splash.classList.remove('boot-loading');
     splash.removeAttribute('aria-label');
     splash.setAttribute('aria-labelledby', 'startup-heading');
@@ -58,7 +74,9 @@ if (phone) {
 }
 
 function updateMotion() {
-  splash.classList.toggle('motion-stopped', paused || systemMotion.matches);
+  const stopped = paused || systemMotion.matches;
+  splash.classList.toggle('motion-stopped', stopped);
+  if (stopped) splash.classList.remove('checkin-entering');
   motion.hidden = systemMotion.matches || phone;
   motion.textContent = t(paused ? 'Resume animation' : 'Pause animation');
 }

@@ -2,6 +2,16 @@ export const FACE_TEMPLATE = Object.freeze([
   [38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041],
 ]);
 export const MATCH_COSINE = 0.363;
+export const RECALL_MARGIN = 0.08;
+
+export function recallStudent(candidates) {
+  const ranked = [...(candidates ?? [])].filter(item => Number.isFinite(item?.score))
+    .sort((left, right) => right.score - left.score);
+  const [best, second] = ranked;
+  if (!best || best.score < MATCH_COSINE) return null;
+  if (second && best.score - second.score < RECALL_MARGIN) return null;
+  return { id: best.id, name: best.name, roll: best.roll };
+}
 export const DETECT_SCORE = 0.7;
 export const MIN_FACE_FRACTION = 0.12;
 

@@ -240,3 +240,27 @@
 .sv-phone-actions .sv-connect-secondary {
   width: 100%;
 }
+
+.sv-study-bridge { display: grid; gap: .75rem; min-width: 0; }
+.sv-study-bridge h3, .sv-study-bridge p { margin: 0; overflow-wrap: anywhere; }
+.sv-study-note { white-space: pre-wrap; max-height: 10rem; overflow: auto; }
+.sv-study-floating {
+  position: absolute;
+  z-index: 20;
+  top: 1rem;
+  right: 1rem;
+  width: min(27rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  color: #1d3129;
+  background: #f7faf6;
+  border: 1px solid #8da296;
+  border-radius: 12px;
+  box-shadow: 0 8px 26px #162b2330;
+}
+.sv-study-bridge textarea { box-sizing: border-box; width: 100%; }
+.sv-study-settings, .sv-study-form { display: grid; gap: .75rem; min-width: 0; }
+.sv-study-settings summary, .sv-study-bridge summary { cursor: pointer; font-weight: 650; }
+.sv-study-settings details > :not(summary) { margin-block: .65rem 0; }
+.sv-study-settings :is(input, select), .sv-study-bridge :is(input, textarea) { font: inherit; }
+.sv-study-settings code { overflow-wrap: anywhere; }
