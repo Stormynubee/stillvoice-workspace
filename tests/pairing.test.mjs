@@ -6,7 +6,7 @@ import { Readable, Writable } from 'node:stream';
 import { test } from 'node:test';
 import { createStaticServer } from '../server/index.mjs';
 import { createPairingMiddleware } from '../server/pairing.mjs';
-import { sharesStudySubnet } from '../desktop/study-usb.mjs';
+import { matchStudyUsbLinks, sharesStudySubnet } from '../desktop/study-usb.mjs';
 
 async function runningServer(t, options = {}) {
   const dist = await mkdtemp(join(tmpdir(), 'stillvoice-pairing-test-'));
@@ -183,8 +183,11 @@ test('the cable endpoint accepts only Study Bridge and only on its bound compani
   const created = (await host.post('host/start')).body;
   assert.deepEqual(created.companionBases, [cableOrigin]);
   assert.equal((await cable.request('/')).status, 404);
+  assert.equal((await cable.request('/index.html')).status, 404);
+  assert.equal((await cable.request('/overlay.html')).status, 404);
   assert.equal((await cable.request('/phone', { headers })).status, 200);
   assert.equal((await cable.request('/api/pair/host/start', { method: 'POST', headers })).status, 404);
+  assert.equal((await cable.request('/api/pair/phone/other', { method: 'POST', headers })).status, 404);
   const phone = await cable.post('phone/join', { code: created.code }, undefined, headers);
   assert.equal(phone.body.studyOnly, true);
   const credential = phone.body.phoneToken;
@@ -212,4 +215,17 @@ test('the cable endpoint accepts only Study Bridge and only on its bound compani
   assert.equal(sharesStudySubnet('192.168.42.22', '192.168.42.21', '255.255.255.0'), true);
   assert.equal(sharesStudySubnet('192.168.2.22', '192.168.42.21', '255.255.255.0'), false);
   assert.equal(sharesStudySubnet('192.168.42.21', '192.168.42.21', '255.255.255.0'), false);
+});
+
+test('USB binding requires the same adapter name, IPv4 address, and subnet from both interface queries', () => {
+  const row = { Name: 'Ethernet 7', Description: 'Remote NDIS based Internet Sharing Device', Address: '192.168.42.21', Prefix: 24 };
+  const entry = { address: row.Address, netmask: '255.255.255.0', mac: '12:34:56:78:90:ab', family: 'IPv4', internal: false };
+  const interfaces = { 'Ethernet 7': [entry, { ...entry, address: '192.168.42.22' }], 'Other adapter': [entry] };
+  assert.deepEqual(matchStudyUsbLinks([row], interfaces), [
+    { name: row.Name, address: entry.address, netmask: entry.netmask, mac: entry.mac },
+  ]);
+  assert.deepEqual(matchStudyUsbLinks([
+    { ...row, Name: 'Missing' }, { ...row, Prefix: 25 }, { ...row, Address: '10.23.1.1' },
+    { ...row, Description: 'Wi-Fi' },
+  ], interfaces), []);
 });

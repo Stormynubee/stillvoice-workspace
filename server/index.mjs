@@ -9,6 +9,10 @@ import { createPairingMiddleware } from './pairing.mjs';
 
 const DEFAULT_DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
+const COMPANION_ROUTES = new Set([
+  '/phone', '/phone/', '/api/pair/phone/join', '/api/pair/phone/sync',
+  '/api/pair/phone/command', '/api/pair/phone/disconnect',
+]);
 const MIME_TYPES = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -103,7 +107,7 @@ export function createStaticServer({ dist = DEFAULT_DIST, tls, pairingMiddleware
     if (companionOnly) {
       const path = request.url?.split('?')[0] ?? '';
       if (acceptConnection && !acceptConnection(request.socket)) return simpleResponse(response, 403, 'Companion link only');
-      if (path !== '/phone' && path !== '/phone/' && !path.startsWith('/assets/') && !path.startsWith('/api/pair/phone/')) {
+      if (!COMPANION_ROUTES.has(path) && !path.startsWith('/assets/')) {
         return simpleResponse(response, 404, 'Not found');
       }
     }

@@ -8,6 +8,32 @@ const exec = promisify(execFile);
 const tether = /RNDIS|Remote NDIS|Apple Mobile Device Ethernet|USB.*(?:NCM|tether)|Mobile.*Ethernet/i;
 const privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/;
 const numbers = value => String(value).split('.').map(Number);
+// A descriptive name is not proof of USB. Walk the present PnP ancestry,
+// then read IPv4 addresses using the adapter's actual Windows interface index.
+const scanTetherLinks = String.raw`
+function Find-UsbDevice($instance) {
+  for ($depth = 0; $instance -and $depth -lt 8; $depth++) {
+    if ($instance -match '^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}') {
+      return Get-PnpDevice -PresentOnly -InstanceId $instance -ErrorAction SilentlyContinue
+    }
+    $instance = (Get-PnpDeviceProperty -InstanceId $instance -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
+  }
+}
+$results = @(Get-NetAdapter | Where-Object {
+  $_.Status -eq 'Up' -and $_.InterfaceDescription -match 'RNDIS|Remote NDIS|Apple Mobile Device Ethernet|USB.*(?:NCM|tether)|Mobile.*Ethernet'
+} | ForEach-Object {
+  $adapter = $_
+  $usb = Find-UsbDevice $adapter.PnPDeviceID
+  if ($usb) {
+    $ip = Get-NetIPInterface -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+    if ($ip.WeakHostReceive -eq 'Disabled' -and $ip.WeakHostSend -eq 'Disabled') {
+      Get-NetIPAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -AddressState Preferred -ErrorAction SilentlyContinue |
+        ForEach-Object { [pscustomobject]@{ Name = $adapter.Name; Description = $adapter.InterfaceDescription; Address = $_.IPAddress; Prefix = $_.PrefixLength } }
+    }
+  }
+})
+ConvertTo-Json -InputObject $results -Compress
+`;
 
 function network(value) {
   const octets = numbers(value);
@@ -22,28 +48,33 @@ export function sharesStudySubnet(peer, address, netmask) {
   return a !== null && b !== null && mask !== null && mask !== 0 && a !== b && (a & mask) === (b & mask);
 }
 
+export function matchStudyUsbLinks(rows, interfaces) {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap(row => {
+    if (!row?.Name || !tether.test(row.Description || '') || !privateAddress.test(row.Address) ||
+      !Number.isInteger(row.Prefix) || row.Prefix < 1 || row.Prefix > 31) return [];
+    const mask = -1 << (32 - row.Prefix);
+    return (interfaces[row.Name] || []).filter(entry =>
+      entry.family === 'IPv4' && !entry.internal && entry.address === row.Address && network(entry.netmask) === mask
+    ).map(({ address, netmask, mac }) => ({ name: row.Name, address, netmask, mac }));
+  });
+}
+
 export async function listUsbLinks() {
   if (process.platform !== 'win32') return [];
   // This is a fixed local interface query, never a companion-supplied command.
   const shell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   try {
-    const { stdout } = await exec(shell, ['-NoProfile', '-NonInteractive', '-Command',
-      'Get-NetAdapter | Where-Object Status -eq Up | Select-Object Name,InterfaceDescription | ConvertTo-Json -Compress'],
-    { windowsHide: true, timeout: 5000, maxBuffer: 128 * 1024 });
-    const parsed = JSON.parse(stdout || '[]');
-    const net = networkInterfaces();
-    return [parsed].flat().filter(row => row?.Name && tether.test(row.InterfaceDescription || ''))
-      .flatMap(row => (net[row.Name] || []).filter(entry => entry.family === 'IPv4' && !entry.internal &&
-        privateAddress.test(entry.address)).map(entry => ({
-        name: row.Name, address: entry.address, netmask: entry.netmask,
-      })));
+    const { stdout } = await exec(shell, ['-NoProfile', '-NonInteractive', '-Command', scanTetherLinks],
+      { windowsHide: true, timeout: 8000, maxBuffer: 128 * 1024 });
+    return matchStudyUsbLinks(JSON.parse(stdout || '[]'), networkInterfaces());
   } catch { return []; }
 }
 
 export function createStudyUsb({ dist, pairingMiddleware, links = listUsbLinks }) {
   let running = null;
   const stillPresent = link => (networkInterfaces()[link.name] || []).some(entry =>
-    entry.address === link.address && entry.netmask === link.netmask);
+    entry.address === link.address && entry.netmask === link.netmask && entry.mac === link.mac);
   let serial = Promise.resolve();
   let generation = 0;
   function stop() {
@@ -59,7 +90,7 @@ export function createStudyUsb({ dist, pairingMiddleware, links = listUsbLinks }
     close() { generation++; stop(); },
     async status() {
       const available = await links();
-      return { base: running?.base ?? null, links: available };
+      return { base: running?.base ?? null, links: available.map(({ name, address }) => ({ name, address })) };
     },
     change(address) {
       const attempt = ++generation;
