@@ -64,7 +64,7 @@ function parseAction(content, key) {
   if (fieldCount !== Object.keys(action).length) fail('INVALID_RESPONSE');
 
   const validated = studyAction(action);
-  if (!validated || (validated.kind === 'capture' && (
+  if (!validated || !['open', 'focus', 'capture'].includes(validated.kind) || (validated.kind === 'capture' && (
     (own(action, 'course') && !isLabel(action.course, 80, key)) ||
     (own(action, 'title') && !isLabel(action.title, 100, key))
   ))) fail('INVALID_RESPONSE');

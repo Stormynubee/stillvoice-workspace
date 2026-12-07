@@ -6,6 +6,7 @@ export function typedStudyRequest(text, id) {
 
 export const studyReceiptMessages = new Set([
   'Opened write.', 'Opened study.', 'Opened focus.', 'Focus started.', 'Focus paused.', 'Focus resumed.',
+  'Study task saved.',
   ...['Note saved.', 'Note and linked Study task saved.'].flatMap(message => [
     message, `${message} Focus started.`, `${message} The focus timer was not changed.`,
     `${message} The focus timer could not be saved.`,

@@ -3,7 +3,7 @@ import { createStudyBridge } from '../core/study-bridge.mjs';
 
 export function useStudyBridge({ state, save, open, available }) {
   const [view, setView] = useState({ preview: null, undoId: null });
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState(null);
   const desktop = globalThis.stillvoiceDesktop;
   const [nativeAvailable, setNativeAvailable] = useState(() => !desktop?.studyAvailable);
   const latest = useRef({ state, save, open });
@@ -27,7 +27,7 @@ export function useStudyBridge({ state, save, open, available }) {
       eventSeen = true;
       if (!value) {
         bridge.setAvailable(false);
-        setMessage('');
+        setNotice(null);
       }
       setNativeAvailable(value);
     });
@@ -38,23 +38,30 @@ export function useStudyBridge({ state, save, open, available }) {
   }, [bridge, desktop]);
   useEffect(() => {
     const timer = setInterval(bridge.expire, 1000);
-    const unbind = desktop?.onStudyRequest?.(async ({ ticket, source, request }) => {
-      const result = await bridge.dispatch(source, request);
-      if (result.message) setMessage(result.message);
+    let activeRequest;
+    const unbind = desktop?.onStudyRequest?.(async ({ ticket, source, request, context }) => {
+      const current = { source };
+      activeRequest = current;
+      const result = await bridge.dispatch(source, request, context);
+      if (activeRequest === current && result.message) setNotice({ source, message: result.message });
       void desktop.studyRespond(ticket, result).catch(() => {});
     });
-    const onClear = desktop?.onStudyDisconnect?.(source => bridge.clear(source));
+    const onClear = desktop?.onStudyDisconnect?.(source => {
+      if (!source || activeRequest?.source === source) activeRequest = null;
+      bridge.clear(source);
+      setNotice(current => !source || current?.source === source ? null : current);
+    });
     return () => { clearInterval(timer); unbind?.(); onClear?.(); };
   }, [bridge, desktop]);
   return {
-    ...view, message, available: enabled,
-    dismissMessage: () => setMessage(''),
+    ...view, message: notice?.message ?? '', available: enabled,
+    dismissMessage: () => setNotice(null),
     clear: bridge.clear,
     viewFor: bridge.viewFor,
     async send(request, source = 'pc') {
       const remote = source === 'pc' ? bridge.source(request.id) : null;
       const result = await bridge.dispatch(source, request);
-      setMessage(result.message || '');
+      setNotice(result.message ? { source: remote ?? source, message: result.message } : null);
       if (result.ok && /^(telegram|discord):/.test(remote ?? '') && request.type !== 'propose') {
         void desktop?.studyPublish?.(remote, request.id, result).catch(() => {});
       }

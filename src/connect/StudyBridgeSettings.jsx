@@ -15,6 +15,7 @@ const discordActionFeedback = {
   revoke: ['Discord account revoked.', 'Could not revoke the Discord account. Try again.'],
   invite: ['', 'Could not create an invitation. Check that the Discord bot is connected and no account is approved.'],
   approve: ['Discord account approved.', 'Could not approve this Discord request. It may have expired; check the status before trying again.'],
+  mode: ['', 'Could not change Discord mode. Check that the bot is connected and an account is approved.'],
 };
 
 function DiscordExpiry({ value }) {
@@ -22,7 +23,21 @@ function DiscordExpiry({ value }) {
   return <time dateTime={date.toISOString()}>{date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>;
 }
 
-function DiscordSettings({ desktop, status, onStatus }) {
+function StudyVoiceDecoder({ status, busy, onChoose, feedback }) {
+  const missing = [
+    !status?.speech && 'the offline English speech pack',
+    !status?.decoder && 'a local FFmpeg decoder',
+  ].filter(Boolean);
+  return <>
+    <p>{!status ? 'Checking local voice transcription…' : status.voice ? 'Local English voice transcription is ready.' :
+      `Voice messages need ${missing.join(' and ')}. Text and phone keyboard dictation still work.`}</p>
+    <button type="button" className="sv-connect-secondary" disabled={busy || !status}
+      onClick={onChoose}>Choose local FFmpeg</button>
+    {feedback && <p className="sv-connect-hint" role="status">{feedback}</p>}
+  </>;
+}
+
+function DiscordSettings({ desktop, status, onStatus, decoderBusy, onChooseDecoder, decoderFeedback }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [invite, setInvite] = useState(null);
@@ -53,7 +68,7 @@ function DiscordSettings({ desktop, status, onStatus }) {
       else if (!result.ok || (kind === 'invite' && !result.invite)) setFeedback(failure);
       else {
         setInvite(kind === 'invite' ? result.invite : null);
-        setFeedback(success);
+        setFeedback(kind === 'mode' ? result.message : success);
       }
     } catch { setFeedback(failure); }
     try {
@@ -64,8 +79,8 @@ function DiscordSettings({ desktop, status, onStatus }) {
   }
 
   return <details className="sv-connect-card">
-    <summary>Discord · phone text</summary>
-    <p>Optional: send study requests by typing or using your phone keyboard’s microphone. Discord carries the DM text and bot replies. Voice messages and attachments aren’t supported.</p>
+    <summary>Discord · phone text and voice</summary>
+    <p>Send study requests by typing, using your phone keyboard’s microphone to send text, or recording a native Discord voice message. Discord carries the messages and bot replies; bot DMs are not end-to-end encrypted.</p>
     <p role="status">{discord ? <>Bot: {discordConnectionLabel[state]}{botName && <> · <strong>{botName}</strong></>}.</> :
       status ? 'Discord settings are unavailable.' : 'Checking the desktop connection…'}
       {owner ? <> Approved account: <strong>{owner.username || owner.userId}</strong>.</> : ' No Discord account approved.'}</p>
@@ -104,7 +119,20 @@ function DiscordSettings({ desktop, status, onStatus }) {
       <button type="button" className="sv-connect-primary" disabled={busy}
         onClick={() => configure('approve', pending.id)}>Approve Discord account</button>
     </>}
-    <p>Send your study request as a normal DM. Use Discord’s <strong>Reply</strong> on the bot’s current preview with <code>!edit changed request</code>, <code>!confirm</code>, or <code>!cancel</code>. Reply to the bot’s capture receipt with <code>!undo</code>. These are literal chat messages, not Discord slash commands.</p>
+    {ready && owner && <>
+      <label className="sv-input-label">Discord execution mode
+        <select value={discord.mode} disabled={busy} onChange={event => void configure('mode', event.target.value)}>
+          <option value="review">Review</option>
+          <option value="instant">Instant</option>
+        </select>
+      </label>
+      <p><strong>Review</strong> previews notes, tasks, and timer changes before applying them. <strong>Instant</strong> applies supported text commands, including keyboard dictation, right away. Native voice messages and <code>Ask:</code> requests still require review. The choice lasts for this Discord session; changing it clears the current Discord preview and undo control.</p>
+    </>}
+    <p>Try <code>Open Study</code> as a normal DM, or send <code>!help</code> to see commands. Send <code>!review &lt;request&gt;</code> to request a preview in either mode. Use Discord’s <strong>Reply</strong> on the bot’s current preview with <code>!edit changed request</code>, <code>!confirm</code>, or <code>!cancel</code>. Reply to the matching receipt with <code>!undo</code>. These are chat messages, not Discord slash commands.</p>
+    <p>Record native voice with Discord’s own voice-message button. StillVoice transcribes short English commands on this PC; check the transcript in the preview.
+      {status?.voiceLimits && <> Use clips of at most {status.voiceLimits.seconds} seconds and {status.voiceLimits.bytes / 1024} KiB.</>}
+      {' '}Uploaded audio files and other attachments aren’t supported.</p>
+    <StudyVoiceDecoder status={status} busy={busy || decoderBusy} onChoose={onChooseDecoder} feedback={decoderFeedback}/>
     {feedback && <p className="sv-connect-hint" role="status">{feedback}</p>}
   </details>;
 }
@@ -115,6 +143,7 @@ export function StudyBridgeSettings({ desktop, paired }) {
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [decoderFeedback, setDecoderFeedback] = useState(null);
   const [invite, setInvite] = useState(null);
   const [cloud, setCloud] = useState(initialCloud);
   const tokenInput = useRef(null);
@@ -138,21 +167,27 @@ export function StudyBridgeSettings({ desktop, paired }) {
     return () => { active = false; clearTimeout(timer); };
   }, [desktop]);
 
-  async function run(operation, fallback) {
+  async function run(operation, fallback, decoderCard) {
+    const report = decoderCard ? message => setDecoderFeedback({ card: decoderCard, message }) : setFeedback;
     setBusy(true);
-    setFeedback('');
+    report('');
     try {
       const result = await operation();
-      setFeedback(result?.message || fallback);
+      report(result?.message || fallback);
       if (result?.invite) setInvite(result.invite);
+    } catch { report('Could not complete the request. Keep StillVoice awake and try again.'); }
+    try {
       const next = await desktop.studyConfigure('status');
       if (next) setStatus(next);
-    } catch { setFeedback('Could not complete the request. Keep StillVoice awake and try again.'); }
+    } catch { /* The regular settings refresh can recover status. */ }
     finally { setBusy(false); }
   }
   function configure(kind, input) {
     if (['revoke', 'stop', 'token', 'approve'].includes(kind)) setInvite(null);
     void run(() => desktop.studyConfigure(kind, input), 'Settings are unavailable while the workspace is locked.');
+  }
+  function chooseDecoder(card) {
+    if (!busy) void run(() => desktop.studyConfigure('decoder'), 'Settings are unavailable while the workspace is locked.', card);
   }
   async function scan() {
     const next = await desktop.studyUsb('status');
@@ -199,12 +234,11 @@ export function StudyBridgeSettings({ desktop, paired }) {
           <button type="button" className="sv-connect-primary" disabled={busy}
             onClick={() => configure('approve', status.pending.id)}>Approve Telegram phone</button>
         </p>}
-        <p>{status?.voice ? 'Local English voice transcription is ready.' :
-          `Voice notes require ${status?.speech ? 'a local FFmpeg decoder' : 'the offline speech pack and a local FFmpeg decoder'}. Text and phone keyboard dictation still work.`}</p>
-        <button type="button" className="sv-connect-secondary" disabled={busy}
-          onClick={() => configure('decoder')}>Choose local FFmpeg</button>
+        <StudyVoiceDecoder status={status} busy={busy} onChoose={() => chooseDecoder('telegram')}
+          feedback={decoderFeedback?.card === 'telegram' && decoderFeedback.message}/>
       </details>
-      <DiscordSettings desktop={desktop} status={status} onStatus={setStatus}/>
+      <DiscordSettings desktop={desktop} status={status} onStatus={setStatus} decoderBusy={busy}
+        onChooseDecoder={() => chooseDecoder('discord')} decoderFeedback={decoderFeedback?.card === 'discord' && decoderFeedback.message}/>
       {desktop.studyUsb && <details className="sv-connect-card">
         <summary>USB · cable companion</summary>
         <p>Enable USB tethering on the phone and check for the cable connection. On the cable link, only Study Bridge is available.</p>

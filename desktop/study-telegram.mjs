@@ -107,7 +107,7 @@ async function boundedBody(response, limit, signal) {
 
 function previewText(preview, action, text, token) {
   const label = action.kind === 'open' ? `Open ${action.view}` : action.kind === 'capture' ? 'Save a note in Write'
-    : `${{ start: 'Start', pause: 'Pause', resume: 'Resume' }[action.operation]} focus`;
+    : action.kind === 'task' ? 'Create a task in Study' : `${{ start: 'Start', pause: 'Pause', resume: 'Resume' }[action.operation]} focus`;
   const clean = value => value.replace(/[\p{Cc}\p{Cf}]/gu, char => char === '\n' ? char : ' ').trim();
   const comparison = value => clean(value).replace(/\s+/g, ' ').toLowerCase();
   const current = comparison(text);
@@ -120,9 +120,10 @@ function previewText(preview, action, text, token) {
   if (action.task) details.push('Create a linked study task.');
   if (action.minutes) details.push(`Focus timer: ${action.minutes} minutes.`);
   // Only preview details already supplied by this sender may be echoed.
-  const visible = action.kind !== 'capture' || details.some(line => line.startsWith('Note: ')) && (
-    !action.title || details.some(line => line.startsWith('Title: '))) && (
-    !action.course || details.some(line => line.startsWith('Course: ')));
+  const visible = !['capture', 'task'].includes(action.kind) ||
+    (action.kind !== 'capture' || details.some(line => line.startsWith('Note: '))) &&
+    (!action.title || details.some(line => line.startsWith('Title: '))) &&
+    (!action.course || details.some(line => line.startsWith('Course: ')));
   return { visible, text: [
     `Preview: ${label}`, ...details, '',
     visible ? 'Use the buttons, or reply here with /edit <new request>, /confirm, or /cancel.'

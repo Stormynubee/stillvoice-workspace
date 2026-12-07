@@ -7,6 +7,7 @@ export const studyId = value => typeof value === 'string' && /^[a-z0-9_-]{16,64}
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const keys = (value, allowed) => Object.keys(value).every(key => allowed.includes(key));
 const duration = value => Number.isInteger(value) && value >= 1 && value <= 120;
+const label = (value, max) => limit(value, max) && !/[\p{Cc}\p{Cf}\p{Cs}\u2028\u2029]/u.test(value);
 
 export function studyRequest(value) {
   if (!object(value) || value.v !== 1) return null;
@@ -29,6 +30,10 @@ export function studyAction(value) {
   if (!object(value)) return null;
   const { kind, view, operation, minutes, task, title, course } = value;
   if (kind === 'open' && ['write', 'study', 'focus'].includes(view) && keys(value, ['kind', 'view'])) return { kind, view };
+  if (kind === 'task' && keys(value, ['kind', 'title', 'course']) && label(title, 100) &&
+    (course === undefined || label(course, 80))) {
+    return { kind, title: title.trim(), ...(course ? { course: course.trim() } : {}) };
+  }
   if (kind === 'focus' && ['start', 'pause', 'resume'].includes(operation) && keys(value, ['kind', 'operation', 'minutes']) &&
     (minutes === undefined || operation === 'start' && duration(minutes))) {
     return { kind, operation, ...(minutes === undefined ? {} : { minutes }) };

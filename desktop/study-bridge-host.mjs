@@ -6,7 +6,7 @@ import { createStudyDiscord, isDiscordStudyToken } from './study-discord.mjs';
 import { createStudyProvider, STUDY_PROVIDER_MODELS } from './study-provider.mjs';
 import { createStudySettings } from './study-settings.mjs';
 import { createStudyTelegram } from './study-telegram.mjs';
-import { decodeStudyVoice } from './study-voice.mjs';
+import { decodeStudyVoice, STUDY_VOICE_MAX_BYTES, STUDY_VOICE_MAX_SECONDS } from './study-voice.mjs';
 
 const unavailable = { ok: false, error: 'unavailable', message: 'Keep StillVoice awake, unlocked and open on the PC.' };
 const invalid = { ok: false, error: 'invalid_request', message: 'This Study Bridge setting is not valid.' };
@@ -37,7 +37,7 @@ export async function createStudyBridgeHost({
     if (!source || !source.startsWith('discord:')) activeModel?.abort();
     send('stillvoice:study:disconnect', source ?? null);
   }
-  function dispatch(source, input) {
+  function dispatch(source, input, context) {
     const request = studyRequest(input);
     if (!request || !available() || closed || tickets.size) return Promise.resolve(unavailable);
     return new Promise(resolve => {
@@ -48,7 +48,8 @@ export async function createStudyBridgeHost({
         resolve(unavailable);
       }, 15_000);
       tickets.set(ticket, { resolve, source, timer });
-      if (!send('stillvoice:study:request', { ticket, source, request })) {
+      // Transport metadata is a main-to-renderer envelope field, not part of the public v1 request.
+      if (!send('stillvoice:study:request', { ticket, source, request, ...(context ? { context } : {}) })) {
         clearTimeout(timer);
         tickets.delete(ticket);
         resolve(unavailable);
@@ -60,19 +61,22 @@ export async function createStudyBridgeHost({
     voiceReady = Boolean(typeof path === 'string' && isAbsolute(path) &&
       /^ffmpeg(?:\.exe)?$/i.test(basename(path)) && await access(path).then(() => true, () => false));
   }
+  const voiceAvailable = () => voiceReady && speech.available();
+  async function transcribe(buffer, { signal }) {
+    if (!available() || !voiceAvailable() || closed) return '';
+    const wave = await decodeStudyVoice(buffer, { executable: settings.current().decoder, signal });
+    if (!available() || closed) return '';
+    return (await speech.transcribe(wave, { signal })).text;
+  }
   const telegram = createStudyTelegram({
     ...(fetchImpl ? { fetchImpl } : {}),
-    dispatch,
+    dispatch: (source, request) => dispatch(source, request),
     saveOffset: offset => settings.set({ offset }),
-    async transcribe(buffer, { signal }) {
-      if (!available() || !speech.available() || !voiceReady || closed) return '';
-      const wave = await decodeStudyVoice(buffer, { executable: settings.current().decoder, signal });
-      if (!available() || closed) return '';
-      return (await speech.transcribe(wave, { signal })).text;
-    },
+    transcribe,
   });
   const discord = createStudyDiscord({
     createClient: createDiscordClient, dispatch, available, onDisconnect: invalidate,
+    fetchImpl, transcribe, voiceAvailable,
     redact: () => [settings.decrypt('telegramToken'), settings.decrypt('providerKey')],
   });
   await checkDecoder();
@@ -128,7 +132,8 @@ export async function createStudyBridgeHost({
       discord: { configured: Boolean(settings.decrypt('discordToken')), ...discord.status() },
       owner: connection.owner?.userId ?? null,
       pending: pending ? { id: pending.requestId, userId: pending.userId, expiresAt: pending.expiresAt } : null,
-      voice: Boolean(voiceReady && speech.available()), decoder: voiceReady, speech: speech.available(),
+      voice: Boolean(voiceAvailable()), decoder: voiceReady, speech: speech.available(),
+      voiceLimits: { seconds: STUDY_VOICE_MAX_SECONDS, bytes: STUDY_VOICE_MAX_BYTES },
       providerEnabled: providerEnabled === true, providerConfigured: Boolean(settings.decrypt('providerKey')),
       endpoint: endpoint === 'moat' ? 'moat' : 'provider', model: STUDY_PROVIDER_MODELS.includes(model) ? model : STUDY_PROVIDER_MODELS[0],
       models: STUDY_PROVIDER_MODELS,
@@ -167,6 +172,12 @@ export async function createStudyBridgeHost({
       case 'discord:approve': {
         const owner = typeof input === 'string' && await discord.approve(input, discordOwner => settings.set({ discordOwner }));
         return owner ? configured('Discord sender approved.') : { ok: false, message: 'That request expired. Create a new code.' };
+      }
+      case 'discord:mode': {
+        if (!available()) return unavailable;
+        if (input !== 'review' && input !== 'instant') return invalid;
+        return discord.setMode(input) ? configured(`Discord ${input === 'instant' ? 'Instant' : 'Review'} mode is active for this session.`)
+          : { ok: false, message: 'Connect the Discord bot and approve an account before changing its mode.' };
       }
       case 'token': {
         if (typeof input !== 'string' || !/^\d{1,20}:[A-Za-z0-9_-]{1,100}$/.test(input)) return invalid;
