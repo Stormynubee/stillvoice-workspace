@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Download, ExternalLink, Plus, Trash2 } from 'lucide-react';
-import { campusOf, recordAttendance, schoolStatus } from './core/campus.mjs';
+import { campusOf, schoolStatus } from './core/campus.mjs';
+import { Attendance } from './attendance/Attendance.jsx';
 import { nowDate, timeLabel } from './core/workspace.mjs';
 import { csv } from './tools/tool-data.mjs';
 import { download, newId } from './tools/tool-shared.js';
 
-const statuses = ['Present', 'Absent', 'Late', 'Excused'];
 const field = (name, label, type = 'text', options = {}) => ({ name, label, type, ...options });
 
 function Fields({ fields, action, save, t }) {
@@ -68,8 +68,14 @@ function Clock({ campus, change, t, formatDate }) {
     const tick = setInterval(() => setNow(Date.now()), started === null ? 1000 : 150);
     return () => clearInterval(tick);
   }, [started]);
+  const localTime = new Date(now);
   return <>
     <div className="campus-clock">
+      <div className="paper-clock" aria-hidden="true">
+        <span>12</span><span>3</span><span>6</span><span>9</span>
+        <i className="clock-hour" style={{ '--hand': (localTime.getHours() % 12 * 30 + localTime.getMinutes() / 2) + 'deg' }}/>
+        <i className="clock-minute" style={{ '--hand': (localTime.getMinutes() * 6) + 'deg' }}/>
+      </div>
       <div><time>{formatDate(now, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time>
         <p>{formatDate(now, { dateStyle: 'full' })}</p></div>
       <section aria-label={t('Stopwatch')}><small>{t('Stopwatch')}</small><strong>{timeLabel(elapsed + (started === null ? 0 : Math.max(0, now - started)), true)}</strong>
@@ -107,10 +113,19 @@ const urlFor = value => {
   return '';
 };
 
-export default function Campus({ app, state, update, t, formatDate, openApp }) {
+export default function Campus({ app, state, update, t, formatDate, openApp, assignmentTarget, onAssignmentStatus }) {
   const campus = campusOf(state);
-  const change = reducer => update(previous => ({ ...previous, campus: reducer(campusOf(previous)) }));
-  const [day, setDay] = useState(nowDate);
+  const change = (reducer, assignmentId) => {
+    const next = update(previous => ({ ...previous, campus: reducer(campusOf(previous)) }));
+    if (assignmentId) onAssignmentStatus?.(campusOf(next).assignments.find(item => item.id === assignmentId));
+  };
+  const target = useRef(null);
+  useEffect(() => {
+    if (assignmentTarget && app === 'assignments') {
+      target.current?.focus({ preventScroll: true });
+      target.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [app, assignmentTarget]);
   const [className, setClassName] = useState('');
   const [role, setRole] = useState('student');
   const [checks, setChecks] = useState({});
@@ -135,26 +150,7 @@ export default function Campus({ app, state, update, t, formatDate, openApp }) {
         remove={() => change(remove('roster', student.id))}/>)}</ul>
       <Empty items={students} t={t}/>
     </>}
-    {app === 'attendance' && <>
-      <div className="campus-toolbar">
-        <label className="campus-filter">{t('Date')} <input type="date" value={day} onChange={event => setDay(event.target.value || today)}/></label>{classFilter}
-        <button className="button" data-gesture disabled={!students.length} onClick={() => change(data => {
-          const dayMarks = { ...data.attendance[day] };
-          students.forEach(student => { dayMarks[student.id] ??= 'present'; });
-          return { ...data, attendance: { ...data.attendance, [day]: dayMarks } };
-        })}>{t('Mark all present')}</button>
-        <Export t={t} name={'attendance-' + day} rows={[[t('Date'), t('Class'), t('Roll number'), t('Name'), t('Attendance')],
-          ...students.map(s => [day, s.className, s.roll, s.name, campus.attendance[day]?.[s.id] ?? 'unmarked'])]}/>
-      </div>
-      {students.length > 0 && <p className="soft">{statuses.map(label => t(label) + ' ' + students.filter(student => campus.attendance[day]?.[student.id] === label.toLowerCase()).length).join(' · ')}</p>}
-      <ul className="campus-list">{students.map(student => <Row key={student.id} t={t} title={student.name} detail={student.className + ' · ' + student.roll}>
-        <select aria-label={t('Attendance') + ' · ' + student.name} value={campus.attendance[day]?.[student.id] || ''} onChange={event => {
-          const status = event.currentTarget.value;
-          change(data => ({ ...data, attendance: recordAttendance(data.attendance, day, student.id, status) }));
-        }}><option value="">{t('Unmarked')}</option>{statuses.map(label => <option key={label} value={label.toLowerCase()}>{t(label)}</option>)}</select>
-      </Row>)}</ul>
-      {!campus.roster.length && <button className="button" data-gesture onClick={() => openApp('roster')}>{t('Add student')}</button>}
-    </>}
+    {app === 'attendance' && <Attendance campus={campus} change={change} t={t} openApp={openApp}/>}
     {app === 'assignments' && <>
       <div className="segmented campus-mode" aria-label={t('Assignments')} role="group">{['student', 'teacher'].map(mode =>
         <button key={mode} data-gesture aria-pressed={role === mode} onClick={() => setRole(mode)}>{t(mode === 'student' ? 'Student' : 'Teacher')}</button>)}</div>
@@ -164,7 +160,8 @@ export default function Campus({ app, state, update, t, formatDate, openApp }) {
       <ul className="campus-list">{[...campus.assignments].sort((a, b) => a.due.localeCompare(b.due)).map(item => {
         const checklist = item.checklist.split('\n').map(line => line.trim()).filter(Boolean);
         const checked = item.checked ?? [];
-        return <li key={item.id} className="campus-card">
+        return <li key={item.id} className="campus-card" tabIndex={item.id === assignmentTarget ? -1 : undefined}
+          ref={item.id === assignmentTarget ? target : null}>
           <div className="campus-card-heading"><div><h2>{item.title}</h2><p>{item.subject} · <CalendarDays size={14}/> {item.due}</p></div>
             <span className={'campus-tag ' + (schoolStatus(item, today) === 'Overdue' ? 'urgent' : '')}>{t(schoolStatus(item, today))}</span></div>
           {item.instructions && <p className="campus-message">{item.instructions}</p>}
@@ -185,12 +182,12 @@ export default function Campus({ app, state, update, t, formatDate, openApp }) {
             {item.status === 'pending' && <button className="button primary" data-gesture onClick={() => {
               const draft = state.drafts.find(entry => entry.id === checks[item.id]);
               const submission = draft ? { title: draft.title, body: draft.body } : null;
-              change(alter('assignments', item.id, { status: 'submitted', submission }));
+              change(alter('assignments', item.id, { status: 'submitted', submission }), item.id);
             }}>{t('Mark submitted')}</button>}</div>}
           {role === 'teacher' && item.status === 'submitted' && <Fields t={t} fields={[field('feedback', 'Feedback', 'textarea', { optional: true })]}
-            action="Mark reviewed" save={({ feedback }) => { change(alter('assignments', item.id, { status: 'reviewed', feedback })); }}/>}
+            action="Mark reviewed" save={({ feedback }) => { change(alter('assignments', item.id, { status: 'reviewed', feedback }), item.id); }}/>}
           {role === 'teacher' && item.status === 'reviewed' && <button className="button" data-gesture
-            onClick={() => change(alter('assignments', item.id, { status: 'pending', feedback: '', submission: null, checked: [] }))}>{t('Reopen assignment')}</button>}
+            onClick={() => change(alter('assignments', item.id, { status: 'pending', feedback: '', submission: null, checked: [] }), item.id)}>{t('Reopen assignment')}</button>}
         </li>;
       })}</ul>
       <Empty items={campus.assignments} t={t}/>
