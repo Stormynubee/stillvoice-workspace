@@ -1,9 +1,11 @@
-export const SPECIES = ['lamp-moth', 'pebble-otter', 'paper-heron', 'monsoon-frog'];
+export const SPECIES = ['lamp-moth', 'pebble-otter', 'paper-heron', 'monsoon-frog', 'reed-kingfisher', 'lotus-turtle', 'shore-duckling'];
 export const PALETTES = ['dusk', 'mist', 'leaf'];
-export const HAIR = ['short', 'long', 'tied', 'curls'];
+export const HAIR = ['short', 'long', 'tied', 'curls', 'braids', 'bun', 'wavy'];
 export const SKIN = ['sand', 'peach', 'amber', 'honey', 'bronze', 'copper', 'brown', 'deep'];
 export const CLOTHING = ['leaf', 'dusk', 'indigo', 'clay'];
 export const HELD_ITEMS = ['book', 'kite', 'pencil'];
+export const OUTFITS = ['tee', 'kurta', 'frock', 'dungarees'];
+export const MOODS = ['calm', 'curious', 'glad', 'listening', 'sleepy'];
 export const FORMS = ['pet', 'younger-self', 'later'];
 export const MEMORY_OFF = 'Secure storage is unavailable, so memories stay off.';
 export const WELCOME_GAP_MS = 6 * 60 * 60 * 1000;
@@ -14,6 +16,10 @@ export const NAME_SUGGESTIONS = {
   'pebble-otter': { en: 'Pebble', hi: 'कंकड़', or: 'କଙ୍କଡ଼' },
   'paper-heron': { en: 'Fold', hi: 'कागज़', or: 'କାଗଜ' },
   'monsoon-frog': { en: 'Rain', hi: 'बादल', or: 'ମେଘ' },
+  // hi/or names below need a native check (docs/companion/gap-list.md).
+  'reed-kingfisher': { en: 'Reed', hi: 'सरकंडा', or: 'ନଳ' },
+  'lotus-turtle': { en: 'Lotus', hi: 'कमल', or: 'ପଦ୍ମ' },
+  'shore-duckling': { en: 'Ripple', hi: 'लहर', or: 'ଢେଉ' },
 };
 
 export const PALETTE_COLORS = {
@@ -61,7 +67,22 @@ export function youngerSelfOf(input) {
   if (!Number.isInteger(age) || age < 6 || age > 12) return null;
   if (!HAIR.includes(input?.hair) || !SKIN.includes(input?.skin) || !CLOTHING.includes(input?.clothing)) return null;
   if (typeof input?.glasses !== 'boolean' || !HELD_ITEMS.includes(input?.item)) return null;
-  return { age, hair: input.hair, skin: input.skin, clothing: input.clothing, glasses: input.glasses, item: input.item };
+  const outfit = input?.outfit == null ? 'tee' : input.outfit;
+  if (!OUTFITS.includes(outfit)) return null;
+  return { age, hair: input.hair, skin: input.skin, clothing: input.clothing, glasses: input.glasses, item: input.item, outfit };
+}
+
+export function youngerScale(age) {
+  const years = Number.isInteger(age) ? Math.min(12, Math.max(6, age)) : 8;
+  return 0.86 + (years - 6) * 0.03;
+}
+
+export function moodOf({ pose, asleep = false, quiet = false, waiting = false } = {}) {
+  if (asleep || quiet || pose === 'sleeping') return 'sleepy';
+  if (pose === 'cheering-quietly') return 'glad';
+  if (pose === 'listening') return 'listening';
+  if (waiting) return 'curious';
+  return 'calm';
 }
 
 export function isMomentSource(source) {

@@ -1,4 +1,5 @@
 import { buildChatPayload } from '../brain/payload.mjs';
+import { SPECIES } from '../schema.mjs';
 
 const HOUR = 60 * 60_000;
 const QUIET = new Set(['pet', 'breathe', 'toomuch', 'quiet', 'stuck', 'nudges']);
@@ -32,7 +33,7 @@ export function phoneCompanionView(status) {
   return {
     name: typeof source.name === 'string' && source.name.trim() ? source.name.trim().slice(0, 40) : 'Companion',
     form: source.form === 'younger-self' ? 'younger-self' : 'pet',
-    species: typeof source.species === 'string' ? source.species.slice(0, 40) : '',
+    species: SPECIES.includes(source.species) ? source.species : '',
     youngerSelf: younger,
     palette: typeof source.palette === 'string' ? source.palette.slice(0, 24) : 'dusk',
     growth: Array.isArray(source.growth) ? source.growth.map(item => item?.id || item).filter(id => typeof id === 'string').slice(0, 8) : [],

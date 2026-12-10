@@ -126,7 +126,7 @@ export async function createCompanionStore({
     if (form !== 'pet' && form !== 'younger-self') return { ok: false, message: 'Choose a pet or a younger self.' };
     const species = form === 'pet' ? (input?.species ?? (replace ? null : value.species)) : null;
     const youngerSelf = form === 'younger-self' ? (input?.youngerSelf ? youngerSelfOf(input.youngerSelf) : (replace ? null : value.youngerSelf)) : null;
-    if (form === 'pet' && !SPECIES.includes(species)) return { ok: false, message: 'Choose one of the four companions.' };
+    if (form === 'pet' && !SPECIES.includes(species)) return { ok: false, message: 'Choose one of the companions.' };
     if (form === 'younger-self' && !youngerSelf) return { ok: false, message: 'Choose an age, hair, skin tone, clothes, glasses, and a held item.' };
     const palette = PALETTES.includes(input?.palette) ? input.palette : (PALETTES.includes(value.palette) ? value.palette : 'dusk');
     const name = cleanName(input?.name) || (replace || !value.name ? defaultName(form, species) : value.name);

@@ -1,0 +1,52 @@
+:root {
+  --cmp-paper: #fbf6ec;
+  --cmp-paper-deep: #f3ebdb;
+  --cmp-card: #fffcf5;
+  --cmp-ink: #1d3a2e;
+  --cmp-ink-soft: #46594d;
+  --cmp-forest: #2d5a44;
+  --cmp-forest-deep: #21463a;
+  --cmp-on-forest: #ffffff;
+  --cmp-moss: #6f8e6a;
+  --cmp-selected: #e4eedf;
+  --cmp-line: #ddd4c2;
+  --cmp-line-strong: #7d8f80;
+  --cmp-glow: #e9b96a;
+  --cmp-glow-soft: #f7e6c3;
+  --cmp-glow-halo: rgba(233, 185, 106, .32);
+  --cmp-water: #cddbd3;
+  --cmp-focus: #1c52a3;
+  --cmp-focus-halo: #fffcf5;
+
+  --cmp-font-body: "Segoe UI", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --cmp-font-display: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --cmp-text-xs: .75rem;
+  --cmp-text-sm: .875rem;
+  --cmp-text-md: 1rem;
+  --cmp-text-lg: 1.125rem;
+  --cmp-text-xl: 1.375rem;
+  --cmp-leading: 1.5;
+
+  --cmp-radius-sm: 10px;
+  --cmp-radius-md: 14px;
+  --cmp-radius-lg: 20px;
+  --cmp-radius-xl: 28px;
+  --cmp-radius-round: 999px;
+
+  --cmp-shadow-soft: 0 1px 2px rgba(29, 58, 46, .06), 0 8px 24px rgba(29, 58, 46, .10);
+  --cmp-shadow-lift: 0 2px 6px rgba(29, 58, 46, .08), 0 16px 40px rgba(29, 58, 46, .14);
+  --cmp-shadow-glow: 0 0 0 5px var(--cmp-glow-halo);
+
+  --cmp-space-1: 4px;
+  --cmp-space-2: 8px;
+  --cmp-space-3: 12px;
+  --cmp-space-4: 16px;
+  --cmp-space-5: 20px;
+  --cmp-space-6: 24px;
+  --cmp-space-7: 32px;
+  --cmp-space-8: 40px;
+  --cmp-target: 48px;
+
+  --cmp-ease: cubic-bezier(.4, .1, .2, 1);
+  --cmp-quick: 160ms;
+}

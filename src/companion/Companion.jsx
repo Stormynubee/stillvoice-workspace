@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { companionCopy } from './copy.mjs';
 import { companionLine } from './lines.mjs';
-import { MEMORY_OFF } from './schema.mjs';
+import { Archive, Hand, LifeBuoy, MessageCircleQuestion, Minimize2, Moon, Settings, Waves } from 'lucide-react';
+import { MEMORY_OFF, MOODS, moodOf } from './schema.mjs';
 import { companionApi, companionCall, useCompanionStatus } from './client.js';
 import CompanionEditor from './CompanionEditor.jsx';
-import CompanionFigure from './Figure.jsx';
+import CompanionFigure, { CompanionScene } from './Figure.jsx';
 import { BrainSettings, QuestionCard } from './BrainPanel.jsx';
 import { StuckSettings, stuckSelf } from './stuck/StuckHelp.jsx';
 import { CalmSettings, openTooMuch } from './calm/CalmKit.jsx';
@@ -12,6 +13,7 @@ import { movementOffer } from './calm/session.mjs';
 import './companion.css';
 
 const CHIPS = ['quiet mornings', 'reading by the window', 'short breaks'];
+const MOOD_LABELS = { calm: 'Calm', curious: 'Curious', glad: 'Glad', listening: 'Listening', sleepy: 'Sleepy' };
 
 export function MemoryJar({ language, status }) {
   const say = label => companionCopy(language, label);
@@ -74,11 +76,11 @@ export function CompanionSettings({ language = 'en' }) {
 
 export default function CompanionDock({
   language = 'en', app, focus, tasks, focusLocked = false, affectOpen = false, checkInOpen = false, roomQuiet = false, dnd = false,
-  onOpenSettings,
+  onOpenSettings, previewMood, defaultOpen = false,
 }) {
   const say = label => companionCopy(language, label);
   const [status] = useCompanionStatus();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [panel, setPanel] = useState('home');
   const [editing, setEditing] = useState(false);
   const [held, setHeld] = useState(false);
@@ -211,44 +213,60 @@ export default function CompanionDock({
 
   const folded = status.quiet || roomQuiet;
   const figureLabel = status.name || say('Companion');
+  const mood = MOODS.includes(previewMood) ? previewMood
+    : moodOf({ pose, asleep: status.asleep === true, quiet: folded, waiting: Boolean(question && !open) });
   async function hi() {
     const result = await companionCall('greet');
     showLine({ ...result, form: status.form }, true);
     setOpen(true);
   }
-
-  return <aside className={'companion-dock' + (folded ? ' is-quiet' : '')} aria-label={say('Companion')}>
-    {question && !open && <p className="companion-line" role="status">A question is waiting.</p>}
-    {bubble && !folded && <p className="companion-line" role="status">{bubble}</p>}
-    <button type="button" className={folded ? 'companion-dot' : 'companion-open'} data-gesture data-workspace-control
-      aria-expanded={open} aria-label={folded ? say('Quiet companion') : figureLabel}
-      onClick={() => setOpen(value => !value)}>
-      {folded ? <span className="companion-dot-mark" aria-hidden="true"/> : <CompanionFigure species={status.species} youngerSelf={status.youngerSelf} palette={status.palette} pose={pose} growth={status.growth}/>}
-    </button>
-    {open && <div className="companion-panel" role="group" aria-label={say('Companion')}>
-      {panel === 'home' && <div className="companion-choices">
-        <button type="button" className="button" data-gesture onClick={() => void hi()}>{say('Say hi')}</button>
-        <button type="button" className="button" data-gesture onClick={() => setPanel('memory')}>{say('Memory jar')}</button>
-        <button type="button" className="button" data-gesture aria-pressed={status.quiet} onClick={() => void companionCall('update', { quiet: !status.quiet })}>{say('Quiet')}</button>
-        <button type="button" className="button" data-gesture onClick={() => {
-          void companionCall('goodnight').then(result => showLine({ ...result, form: status.form }, true));
-          void companionCall('brainQuestion', { moment: 'end-of-day', language }).then(result => {
-            if (result?.question) setQuestion(result.question);
-          });
-        }}>{say('Good night')}</button>
-        <button type="button" className="button" data-gesture onClick={() => setQuestion({
-          id: 'manual', moment: 'start-of-day', text: "What's one small thing you want to finish today?",
-          quick: ['A small step', 'Not sure yet', 'I want a break'],
-        })}>{say('Ask me a question')}</button>
-        <button type="button" className="button" data-gesture onClick={() => stuckSelf()}>I'm stuck</button>
-        <button type="button" className="button" data-gesture onClick={() => openTooMuch()}>Too much</button>
-        <button type="button" className="button" data-gesture onClick={() => { setOpen(false); onOpenSettings?.(); }}>{say('Settings')}</button>
-      </div>}
-      {panel === 'memory' && <>
-        <button type="button" className="button" data-gesture onClick={() => setPanel('home')}>{say('Back')}</button>
-        <MemoryJar language={language} status={status}/>
-      </>}
-      {question && <QuestionCard language={language} question={question} appName="Companion" onClose={() => setQuestion(null)}/>}
+  const figure = <CompanionFigure species={status.form === 'pet' ? status.species : null} youngerSelf={status.form === 'younger-self' ? status.youngerSelf : null} palette={status.palette} pose={pose} growth={status.growth} mood={mood}
+    framing={folded ? 'portrait' : 'full'}/>;
+  const actions = open && <div className="companion-panel" role="group" aria-label={say('Companion')} data-testid="companion-dock-panel">
+    {panel === 'home' && <div className="companion-actions">
+      <button type="button" className="button" data-gesture onClick={() => void hi()}><Hand aria-hidden="true" size={18}/>{say('Say hi')}</button>
+      <button type="button" className="button" data-gesture onClick={() => setPanel('memory')}><Archive aria-hidden="true" size={18}/>{say('Memory jar')}</button>
+      <button type="button" className="button" data-gesture aria-pressed={status.quiet} onClick={() => void companionCall('update', { quiet: !status.quiet })}><Minimize2 aria-hidden="true" size={18}/>{say('Quiet')}</button>
+      <button type="button" className="button" data-gesture onClick={() => {
+        void companionCall('goodnight').then(result => showLine({ ...result, form: status.form }, true));
+        void companionCall('brainQuestion', { moment: 'end-of-day', language }).then(result => {
+          if (result?.question) setQuestion(result.question);
+        });
+      }}><Moon aria-hidden="true" size={18}/>{say('Good night')}</button>
+      <button type="button" className="button" data-gesture onClick={() => setQuestion({
+        id: 'manual', moment: 'start-of-day', text: "What's one small thing you want to finish today?",
+        quick: ['A small step', 'Not sure yet', 'I want a break'],
+      })}><MessageCircleQuestion aria-hidden="true" size={18}/>{say('Ask me a question')}</button>
+      <button type="button" className="button" data-gesture onClick={() => stuckSelf()}><LifeBuoy aria-hidden="true" size={18}/>I'm stuck</button>
+      <button type="button" className="button" data-gesture onClick={() => openTooMuch()}><Waves aria-hidden="true" size={18}/>Too much</button>
+      <button type="button" className="button" data-gesture onClick={() => { setOpen(false); onOpenSettings?.(); }}><Settings aria-hidden="true" size={18}/>{say('Settings')}</button>
     </div>}
+    {panel === 'memory' && <>
+      <button type="button" className="button" data-gesture onClick={() => setPanel('home')}>{say('Back')}</button>
+      <MemoryJar language={language} status={status}/>
+    </>}
+    {question && <QuestionCard language={language} question={question} appName="Companion" onClose={() => setQuestion(null)}/>}
+  </div>;
+
+  if (folded) {
+    return <aside className="companion-dock is-quiet" aria-label={say('Companion')} data-testid="companion-dock">
+      {question && !open && <p className="companion-line" role="status">A question is waiting.</p>}
+      {actions}
+      <button type="button" className="companion-dot" data-gesture data-workspace-control data-testid="companion-dock-portrait"
+        aria-expanded={open} aria-label={say('Quiet companion')} onClick={() => setOpen(value => !value)}>{figure}</button>
+    </aside>;
+  }
+  return <aside className={'companion-dock is-card' + (open ? ' is-open' : '')} aria-label={say('Companion')} data-testid="companion-dock">
+    <CompanionScene className="companion-dock-scene">
+      {bubble && <p className="companion-line" role="status" data-testid="companion-bubble">{bubble}</p>}
+      <button type="button" className="companion-open" data-gesture data-workspace-control data-testid="companion-dock-figure"
+        aria-expanded={open} aria-label={figureLabel} onClick={() => setOpen(value => !value)}>{figure}</button>
+    </CompanionScene>
+    <div className="companion-dock-meta">
+      <span className="companion-dock-name">{status.name}</span>
+      <span className="companion-mood-chip" data-testid="companion-dock-mood">{say(MOOD_LABELS[mood])}</span>
+    </div>
+    {question && !open && <p className="companion-line companion-waiting" role="status">A question is waiting.</p>}
+    {actions}
   </aside>;
 }

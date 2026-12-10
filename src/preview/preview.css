@@ -1,0 +1,33 @@
+.companion-harness {
+  flex-direction: row;
+  background: var(--cmp-paper-deep);
+  color: var(--cmp-ink);
+  font-family: var(--cmp-font-body);
+}
+.harness-controls {
+  flex: 0 0 300px;
+  overflow: auto;
+  padding: var(--cmp-space-5);
+  border-right: 1px solid var(--cmp-line);
+  background: var(--cmp-paper);
+  display: grid;
+  align-content: start;
+  gap: var(--cmp-space-3);
+}
+.harness-tag { font-size: var(--cmp-text-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6b3d12; background: var(--cmp-glow-soft); padding: 6px 10px; border-radius: var(--cmp-radius-sm); }
+.harness-row { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; font-size: var(--cmp-text-sm); font-weight: 600; }
+.harness-row legend { margin-bottom: 6px; padding: 0; }
+.harness-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.harness-buttons .button { min-height: 40px; padding: 6px 10px; font-size: var(--cmp-text-sm); }
+.harness-buttons .button[aria-pressed="true"] { background: var(--cmp-forest); color: #fff; border-color: var(--cmp-forest); }
+.harness-select select { min-height: 40px; }
+.harness-main { flex: 1; overflow: auto; padding: var(--cmp-space-7) var(--cmp-space-7) 420px; display: grid; align-content: start; gap: var(--cmp-space-5); }
+.harness-main h1 { font-family: var(--cmp-font-display); font-weight: 600; }
+.harness-main h2 { font-family: var(--cmp-font-display); font-weight: 600; margin: var(--cmp-space-4) 0 var(--cmp-space-2); }
+.harness-note { color: var(--cmp-ink-soft); max-width: 60ch; }
+.harness-editor { max-width: 980px; padding: var(--cmp-space-6); border-radius: var(--cmp-radius-xl); background: var(--cmp-paper); border: 1px solid var(--cmp-line); box-shadow: var(--cmp-shadow-soft); }
+.harness-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--cmp-space-3); }
+.harness-grid figure { margin: 0; display: grid; gap: 6px; }
+.harness-grid figcaption { font-size: var(--cmp-text-xs); color: var(--cmp-ink-soft); }
+.harness-tile { height: 190px; }
+.harness-tile .companion-figure { height: 170px; width: auto; }

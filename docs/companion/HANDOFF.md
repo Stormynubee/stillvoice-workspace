@@ -35,6 +35,14 @@ Branch `companion`. Author Hansraj Tiwari. Do not merge or force-push `master` o
 
 - The desktop showed “StillVoice could not open” because a Node `Buffer` was pulled into the window bundle. The image bytes are now a plain string, and `Buffer` is used only in the Discord main process. The window was restarted and Skip check-in worked.
 
+## Design pass, phase 1
+
+- Tokens: `src/companion/tokens.css` (`--cmp-*`), imported by `companion.css`. Text pairs pass WCAG AA (ink 11.5:1, soft ink 7:1, white on forest 7.9:1).
+- Figures: `src/companion/Figure.jsx` plus `src/companion/figure/` (pets, younger self, face, growth marks). Seven species, five moods (`moodOf` in `schema.mjs`: resting → calm, listening → listening, cheering-quietly → glad, asleep / quiet / sleeping → sleepy, a waiting question → curious). Motion is CSS transforms under `prefers-reduced-motion: no-preference` and `.desktop:not(.reduce-motion)` only.
+- Younger self: 7 hair styles, 4 outfits (`outfit`, default `tee` for old files), 8 skin tones, glasses, book / kite / pencil.
+- Painted art: `public/companion/*.webp`, made with an image model, credited in the editor as “Illustrations made with AI.” Not used on the phone page yet.
+- Browser harness (dev only, not a build input): `npx vite --host 0.0.0.0 --port 3000`, then open `/companion-preview.html`. It installs an in-memory fake bridge from `src/preview/fakeBridge.js`. To allow a remote preview host, set `STILLVOICE_PREVIEW_HOSTS` (comma list) before starting Vite.
+
 ## Open questions
 
 - Version bump to 0.9.0?
