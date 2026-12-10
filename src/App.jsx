@@ -151,6 +151,7 @@ export default function App({ mood }) {
   const formatDate = (date, options) => new Intl.DateTimeFormat(locale.locale, options).format(date);
   const [app, setApp] = useState(startup.app);
   const [runningApps, setRunningApps] = useState(() => startup.app ? [startup.app] : []);
+  const [closedApps, setClosedApps] = useState([]);
   const appRef = useRef(app);
   const runningRef = useRef(runningApps);
   const desktopRoot = useRef(null);
@@ -458,6 +459,7 @@ export default function App({ mood }) {
     appRef.current = id;
     setApp(id);
     if (id) {
+      setClosedApps(closed => closed.filter(item => item !== id));
       const next = runningRef.current.includes(id) ? runningRef.current : [...runningRef.current, id].slice(-8);
       runningRef.current = next;
       setRunningApps(next);
@@ -465,11 +467,13 @@ export default function App({ mood }) {
     setPopup(null);
     if (id && id !== 'stillvoice') update(previous => previous.resumeApp === id ? previous : { ...previous, resumeApp: id });
   }
-  function closeApp() {
-    const id = appRef.current;
+  function closeRunning(id = appRef.current) {
+    if (!id) return;
     const next = runningRef.current.filter(item => item !== id);
     runningRef.current = next;
     setRunningApps(next);
+    setClosedApps(closed => closed.includes(id) ? closed : [...closed, id]);
+    if (appRef.current !== id) return;
     setMaximized(false);
     openApp(next.at(-1) ?? null, false);
   }
@@ -1130,7 +1134,7 @@ export default function App({ mood }) {
             </>}
             <button title="Minimize" aria-label="Minimize" onClick={() => openApp(null)} data-gesture><Minus size={16}/></button>
             <button title={maximized ? 'Restore window' : 'Maximize window'} aria-label={maximized ? 'Restore window' : 'Maximize window'} onClick={() => setMaximized(!maximized)} data-gesture><Square size={14}/></button>
-            <button title="Close window" aria-label="Close window" onClick={closeApp} data-gesture><X size={18}/></button></div>
+            <button title="Close window" aria-label="Close window" onClick={() => closeRunning()} data-gesture><X size={18}/></button></div>
         </header>
         <Suspense fallback={<div className="app-page soft" role="status">Opening {open.name}…</div>}>{appContent()}</Suspense>
       </section>}
@@ -1187,12 +1191,16 @@ export default function App({ mood }) {
     {(!overlayActive || media.air) && <nav ref={tray} className={'taskbar ' + (preferences.barLayout === 'centered' ? 'bar-centered ' : '') + (preferences.barMotion ? 'bar-motion' : '')}
       aria-label={t('Taskbar')} tabIndex={0} onContextMenu={event => showContext(event, 'taskbar')} onKeyDown={event => contextKey(event, 'taskbar')}>
       <div className="taskbar-start"><button className="paper-start-button" type="button" data-voice-nav="tray:start" aria-expanded={popup === 'start'} data-gesture onClick={() => setPopup(popup === 'start' ? null : 'start')}><PaperMark size={29}/><span>{t('Start')}</span></button>
-        {[...preferences.pins, ...runningApps.filter(id => !preferences.pins.includes(id))].map(id => {
+        {[...preferences.pins.filter(id => !closedApps.includes(id)), ...runningApps.filter(id => !preferences.pins.includes(id))].map(id => {
           const item = apps.find(entry => entry.id === id);
           if (!item) return null;
           const label = t(item.name);
           const current = app === id;
-          return <button type="button" data-voice-nav={'pin:' + id} title={label} className={'pin' + (current ? ' is-current' : '')} key={id} data-gesture aria-current={current ? 'page' : undefined} onClick={() => openApp(id)}><AppIcon id={id}/><span>{label}</span></button>;
+          const running = runningApps.includes(id);
+          return <span className={'taskbar-app' + (running ? ' is-running' : '')} key={id}>
+            <button type="button" data-voice-nav={'pin:' + id} title={label} className={'pin' + (current ? ' is-current' : '')} data-gesture aria-current={current ? 'page' : undefined} onClick={() => openApp(id)}><AppIcon id={id}/><span>{label}</span></button>
+            {running && <button type="button" className="pin-close" aria-label={t('Close') + ' ' + label} title={t('Close') + ' ' + label} onClick={() => closeRunning(id)}><X size={13}/></button>}
+          </span>;
         })}</div>
       {(state.focus.status === 'running' || state.focus.status === 'paused') && <button className="tray-timer" data-gesture onClick={() => openApp('focus')} aria-label="Open running focus session"><Timer size={18}/>{timeLabel(remainingMs(state.focus, now), state.focus.mode === 'stopwatch')}</button>}
       <div className="taskbar-end"><button data-gesture aria-expanded={assistantOpen} onClick={() => { setPopup(null); setAssistantOpen(!assistantOpen); }}><Feather size={22}/><span>Quill</span></button>

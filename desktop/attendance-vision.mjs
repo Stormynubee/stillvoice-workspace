@@ -30,13 +30,17 @@ export async function loadAttendanceModels(modelDir) {
       if (!decoded.length) return { faces: 0, reason: 'light', embedding: null };
       if (usable.length > 1) return { faces: usable.length, reason: 'many', embedding: null };
       if (!usable.length) return { faces: 0, reason: 'far', embedding: null };
-      const aligned = warpFace(rgba, width, height, usable[0].landmarks);
-      if (!aligned) return { faces: 1, embedding: null };
+      const face = usable[0];
+      const aligned = warpFace(rgba, width, height, face.landmarks);
+      if (!aligned) return { faces: 1, embedding: null, region: { x: face.x, y: face.y, width: face.width, height: face.height }, landmarks: face.landmarks };
       const recognized = await loaded.recognizer.run({
         [loaded.recognizer.inputNames[0]]: new loaded.ort.Tensor('float32', aligned, [1, 3, 112, 112]),
       });
       const values = recognized[loaded.recognizer.outputNames[0]].data;
-      return { faces: 1, score: usable[0].score, box: usable[0].width, embedding: meanTemplate([values]) };
+      return {
+        faces: 1, score: face.score, box: face.width, embedding: meanTemplate([values]),
+        region: { x: face.x, y: face.y, width: face.width, height: face.height }, landmarks: face.landmarks,
+      };
     },
     async close() {
       await Promise.all([loaded.detector.release?.(), loaded.recognizer.release?.()].filter(Boolean));

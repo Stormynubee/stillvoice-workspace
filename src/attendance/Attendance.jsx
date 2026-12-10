@@ -4,6 +4,7 @@ import { localAttendanceDay } from '../core/attendance.mjs';
 import { recordAttendance } from '../core/campus.mjs';
 import { csv } from '../tools/tool-data.mjs';
 import { download } from '../tools/tool-shared.js';
+import { FaceGreeting } from './FaceGreeting.jsx';
 import './attendance.css';
 
 const labels = [['present', 'Present'], ['absent', 'Absent'], ['late', 'Late'], ['excused', 'Excused']];
@@ -141,6 +142,7 @@ export function Attendance({ campus, change, t, openApp }) {
       {status?.kiosk && <button className="button" disabled={busy} onClick={() => void run('kioskStop')}>End check-in</button>}
       {hosted && status?.unlocked && <button className="button" disabled={busy} onClick={() => void run('lock')}>Lock attendance</button>}
     </div>
+    {hosted && status?.models !== false && <FaceGreeting />}
     <video ref={preview} className="attendance-preview" hidden muted playsInline aria-label="Enrollment camera"/>
     {students.length > 0 && <p className="soft">{labels.map(([, label]) => `${t(label)} ${students.filter(student => marks[day]?.[student.id] === label.toLowerCase()).length}`).join(' · ')}</p>}
     <ul className="campus-list">{students.map(student => {

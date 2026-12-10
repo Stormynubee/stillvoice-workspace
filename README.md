@@ -138,16 +138,16 @@ Use the unpacked Windows x64 v0.7.0 showcase bundle and a separate standard loca
 1. Extract `StillVoice-Workspace-Showcase-v0.7.0.zip`. Open elevated 64-bit Windows PowerShell in the extracted directory and run the install command. Omit `-CreateAccount` to use an existing standard local demo account.
 
    ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-Showcase.ps1 -AccountName StillVoiceDemo -CreateAccount
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-Showcase.ps1 -AccountName StillVoice -CreateAccount
    ```
 
-2. Sign in manually as `StillVoiceDemo` once to create its Windows profile. From elevated PowerShell in your original account, apply the demo-only lock policy. This uses the installed demo SID and supports both signed-in and signed-out demo profiles.
+2. Sign in manually as `StillVoice` once to create its profile. From elevated PowerShell in your original account, apply the demo-only lock policy. This uses the installed demo SID and supports both signed-in and signed-out demo profiles.
 
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\StillVoice Showcase\0.7.0\scripts\Install-Showcase.ps1" -ApplyPolicy
    ```
 
-3. In ordinary PowerShell as `StillVoiceDemo`, set the wallpaper and icon preferences and create the **Rollback StillVoice Showcase** shortcut. Sign out and back in to start the overlay.
+3. In ordinary PowerShell as `StillVoice`, set the wallpaper and icon preferences and create the **Rollback StillVoice Showcase** shortcut. Sign out and back in to start the overlay. The boot screen waits for **Continue to check-in**, then for a mood or **Skip check-in**. Nothing enters the workspace on its own.
 
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\StillVoice Showcase\0.7.0\scripts\Install-Showcase.ps1" -ConfigureProfile

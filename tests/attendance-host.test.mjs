@@ -152,6 +152,12 @@ test('class recall returns the enrolled name and refuses a different or close fa
   assert.equal(close.code, 'unknown');
   assert.equal(close.message, 'Not recognized');
   assert.equal(host.status().marks['2026-12-07'], undefined);
+  assert.equal((await host.handle('greet', image(1), 'staff')).code, 'unknown');
+  assert.equal((await host.handle('remember', { name: 'My name is Hansraj', ...image(1) }, 'staff')).name, 'Hansraj');
+  const again = await host.handle('greet', image(1), 'staff');
+  assert.equal(again.name, 'Hansraj');
+  assert.equal(again.message, 'This is Hansraj.');
+  assert.equal((await host.handle('greet', image(4), 'staff')).code, 'unknown');
   const stored = await readFile(join(directory, 'attendance.json'), 'utf8');
   assert.equal(stored.includes('"vector"'), false);
   assert.equal(stored.includes('sface'), false);

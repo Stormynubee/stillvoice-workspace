@@ -23,7 +23,7 @@ const isApps = value => Array.isArray(value) && value.length <= 256 && value.eve
 
 export function superviseSysBridge({
   executable, args, spawn = spawnProcess, onFailure = () => {}, onEvent = () => {},
-  onDiagnostic = () => {}, timeoutMs = 3500, heartbeatMs = 1000,
+  onDiagnostic = () => {}, timeoutMs = 3500, startupMs = timeoutMs, heartbeatMs = 1000,
 }) {
   const child = spawn(executable, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   const pending = new Map();
@@ -40,7 +40,7 @@ export function superviseSysBridge({
     clearTimeout(killTimer);
     resolve();
   }));
-  const startup = setTimeout(() => stop(new Error('SysBridge startup timed out.')), timeoutMs);
+  const startup = setTimeout(() => stop(new Error('SysBridge startup timed out.')), startupMs);
   const fail = error => stop(error);
 
   function stop(error) {

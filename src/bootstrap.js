@@ -130,9 +130,9 @@ form.addEventListener('submit', event => {
 skip.addEventListener('click', () => open());
 
 const recovery = setTimeout(() => {
-  status.textContent = t('Opening is taking longer than expected.');
+  status.textContent = t('Take your time. StillVoice is still opening.');
   retry.hidden = false;
-}, 8000);
+}, 20_000);
 
 import('./main.jsx').then(module => {
   clearTimeout(recovery);

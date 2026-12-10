@@ -15,5 +15,26 @@
 .recall-stage:not(.is-live) { display: none; }
 .recall-stage video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #17241f; }
 .face-guide { position: absolute; left: 50%; top: 42%; width: 38%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border: 3px solid rgb(247 244 239 / 80%); border-radius: 50%; box-shadow: 0 0 0 999px rgb(23 36 31 / 28%); pointer-events: none; }
-.recall-tag { position: absolute; left: 16px; right: 16px; bottom: 16px; margin: 0; padding: 12px 16px; border-radius: 14px; background: rgb(23 36 31 / 88%); color: #f7f4ef; font-size: clamp(1.35rem, 2.4vw, 1.8rem); font-weight: 720; pointer-events: none; }
+.recall-tag { position: absolute; left: 16px; right: 16px; bottom: 16px; margin: 0; padding: 12px 16px; border-radius: 14px; background: rgb(23 36 31 / 88%); color: #f7f4ef; font-size: clamp(1.35rem, 2.4vw, 1.8rem); font-weight: 720; }
+.recall-tag p { margin: 0; }
+.recall-tag .face-greeting-actions, .recall-tag form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.recall-tag input { min-height: 36px; border-radius: 8px; border: 0; padding: 0 10px; }
 .recall-tag.is-named { background: #24584a; }
+.recall-stage.attendance-face video { object-fit: contain; background: #101816; }
+.face-mesh { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.name-hover { position: absolute; z-index: 3; transform: translate(-50%, -130%); margin: 0; padding: 3px 8px; border-radius: 999px; background: #24584a; color: #f7f4ef; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+.attendance-camera { display: grid; gap: 8px; justify-items: start; }
+.attendance-camera .recall-stage { width: min(100%, 320px); overflow: visible; }
+.attendance-camera .recall-stage video { max-height: none; aspect-ratio: 4 / 3; object-fit: fill; }
+.attendance-camera-source { display: flex; gap: 8px; align-items: center; width: min(100%, 320px); font-size: .88rem; font-weight: 650; }
+.attendance-camera-source select { min-height: 32px; padding: 4px 8px; flex: 1; }
+.attendance-name-bar { display: grid; gap: 6px; width: min(100%, 320px); }
+.attendance-name-bar p { font-size: .9rem; }
+.attendance-name-bar .face-greeting-actions, .attendance-name-bar form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.attendance-name-bar form { flex: 1; min-width: 0; }
+.attendance-name-bar input { min-height: 32px; width: 120px; padding: 4px 8px; }
+.attendance-name-bar .button { min-height: 32px; padding: 4px 10px; font-size: .85rem; }
+.saved-faces { display: flex; gap: 8px; flex-wrap: wrap; }
+.saved-faces figure { margin: 0; width: 92px; }
+.saved-faces img { width: 92px; height: 112px; object-fit: cover; border-radius: 10px; background: #17241f; }
+.saved-faces figcaption { font-size: .85rem; text-align: center; }

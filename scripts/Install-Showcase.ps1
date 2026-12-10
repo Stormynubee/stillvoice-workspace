@@ -3,7 +3,7 @@
 param(
     [Parameter(ParameterSetName = 'Deploy')]
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,19}$')]
-    [string]$AccountName = 'StillVoiceDemo',
+    [string]$AccountName = 'StillVoice',
     [Parameter(ParameterSetName = 'Deploy')]
     [switch]$CreateAccount,
     [Parameter(ParameterSetName = 'Deploy')]

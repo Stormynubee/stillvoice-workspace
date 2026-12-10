@@ -209,6 +209,7 @@ async function verifyPaperWorkspace() {
     return Math.abs(bounds.width - area.width) <= 1 && Math.abs(bounds.height - area.height) <= 1
   }), true)
   await button(write, 'Close window').click()
+  assert.equal(await button(taskbar(page), 'Write').count(), 0)
   await home.waitFor()
   const homeLayout = () => home.evaluate(view => {
     const draft = view.querySelector('.home-continue').getBoundingClientRect()

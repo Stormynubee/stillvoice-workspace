@@ -44,6 +44,7 @@ export async function createAttendanceHost({
   if (!value || typeof value !== 'object' || Array.isArray(value)) value = {};
   value.marks ??= {};
   value.templates ??= {};
+  value.people ??= [];
   value.ambiguous ??= [];
   let queue = Promise.resolve();
   let unlocked = false;
@@ -89,12 +90,48 @@ export async function createAttendanceHost({
   function namedStudent(studentId) {
     return roster.find(student => student.id === studentId) ?? null;
   }
-  function templateFor(id) {
-    if (!secure() || typeof value.templates[id] !== 'string') return null;
+  function decryptTemplate(encoded) {
+    if (!secure() || typeof encoded !== 'string') return null;
     try {
-      const parsed = JSON.parse(safeStorage.decryptString(Buffer.from(value.templates[id], 'base64')));
+      const parsed = JSON.parse(safeStorage.decryptString(Buffer.from(encoded, 'base64')));
       return Array.isArray(parsed?.vector) && parsed.vector.length === 128 ? parsed.vector : null;
     } catch { return null; }
+  }
+  function templateFor(id) {
+    return decryptTemplate(value.templates[id]);
+  }
+  async function seenFace(input) {
+    if (!recognize) return { ok: false, message: 'Face recognition is available on the Windows app with its local face models.' };
+    const image = frame(input);
+    if (!image) return { ok: false, code: 'camera', message: 'The camera frame could not be read.' };
+    let seen = null;
+    try { seen = await recognize(image.rgba, image.width, image.height); } catch { seen = null; }
+    if (!seen || seen.faces !== 1 || seen.embedding?.length !== 128) return { ok: true, code: 'guidance', message: guidance(seen) };
+    const width = image.width;
+    const height = image.height;
+    const region = seen.region;
+    const face = region ? {
+      x: region.x / width, y: region.y / height, w: region.width / width, h: region.height / height,
+      points: (seen.landmarks ?? []).map(point => [point[0] / width, point[1] / height]),
+    } : null;
+    return { ok: true, embedding: seen.embedding, face };
+  }
+  function encryptText(text) {
+    return safeStorage.encryptString(text).toString('base64');
+  }
+  function decryptText(encoded) {
+    if (typeof encoded !== 'string' || !encoded) return '';
+    try { return safeStorage.decryptString(Buffer.from(encoded, 'base64')); } catch { return ''; }
+  }
+  function personRecord(person) {
+    return { id: person.id, name: person.name, portrait: decryptText(person.portrait) };
+  }
+  function knownFaces(embedding) {
+    const people = (value.people ?? []).flatMap(person => {
+      const vector = decryptTemplate(person.template);
+      return vector && person.name ? [{ id: person.id, name: person.name, roll: '', score: cosine(vector, embedding) }] : [];
+    });
+    return recallStudent(people);
   }
 
   async function handle(kind, input, role) {
@@ -253,6 +290,29 @@ export async function createAttendanceHost({
         const match = recallStudent(candidates);
         if (!match) return { ok: true, code: 'unknown', message: 'Not recognized' };
         return { ok: true, code: 'named', name: match.name, roll: match.roll, message: `${match.name} · ${match.roll}` };
+      }
+      case 'greet':
+      case 'remember': {
+        if (!secure()) return { ok: false, message: 'Secure storage is unavailable.' };
+        const seen = await seenFace(input);
+        if (!seen.embedding) return seen;
+        const spoken = String(input?.name ?? '').replace(/^my name is\s+/i, '').trim().slice(0, 80);
+        if (kind === 'remember') {
+          if (spoken.length < 2) return { ok: false, message: 'Tell me your name.' };
+          const matched = knownFaces(seen.embedding);
+          const encrypted = safeStorage.encryptString(JSON.stringify({ v: 1, model: 'sface-2021dec', vector: Array.from(seen.embedding) })).toString('base64');
+          const portrait = typeof input?.portrait === 'string' && input.portrait.startsWith('data:image/jpeg') && input.portrait.length < 180_000
+            ? encryptText(input.portrait) : (value.people ?? []).find(person => person.id === matched?.id)?.portrait ?? '';
+          const people = (value.people ?? []).filter(person => person.id !== matched?.id && person.name.toLowerCase() !== spoken.toLowerCase());
+          const saved = { id: matched?.id ?? randomUUID(), name: spoken, template: encrypted, portrait };
+          people.push(saved);
+          await persist({ people });
+          return { ok: true, code: 'named', name: spoken, message: `This is ${spoken}.`, face: seen.face, portrait: decryptText(portrait), people: people.map(personRecord) };
+        }
+        const match = knownFaces(seen.embedding);
+        if (!match) return { ok: true, code: 'unknown', message: 'Tell me your name.', face: seen.face };
+        const person = (value.people ?? []).find(item => item.id === match.id);
+        return { ok: true, code: 'named', name: match.name, message: `This is ${match.name}.`, face: seen.face, portrait: decryptText(person?.portrait) };
       }
       case 'kioskCancel':
         if (attempt?.id === input?.attemptId) clearAttempt();

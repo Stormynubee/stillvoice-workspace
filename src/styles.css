@@ -119,6 +119,8 @@ small, .soft { color: var(--subtle); }
 .taskbar-start, .taskbar-end { display: flex; gap: clamp(0px, 1vw, 15px); align-items: center; }
 .taskbar-start { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .taskbar-start::-webkit-scrollbar { display: none; }
+.taskbar-app { position: relative; display: flex; align-items: center; }
+.taskbar-app .pin-close { min-width: 22px; min-height: 22px; padding: 0; margin-inline-start: -6px; }
 .taskbar button { position: relative; background: transparent; border: 0; min-width: 48px; min-height: 50px; border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 8px 11px; white-space: nowrap; font-weight: 650; }
 .taskbar button:hover, .taskbar button[aria-expanded=true] { background: #e6ede0; }
 .taskbar button[aria-current]::after { content: ''; position: absolute; bottom: 5px; left: 11px; right: 11px; height: 2px; background: var(--forest); }
@@ -154,7 +156,7 @@ small, .soft { color: var(--subtle); }
   .app-window { border-radius: 11px; }
   .caption { padding-left: 14px; }
   .window-controls button { min-width: 43px; }
-  .taskbar .pin, .taskbar .tray-timer { display: none; }
+  .taskbar .pin, .taskbar .tray-timer, .taskbar .pin-close { display: none; }
   .taskbar button { gap: 5px; padding-inline: 7px; }
   .taskbar-end { flex-wrap: wrap; justify-content: flex-end; }
   .taskbar .live-device { min-height: 20px; padding: 0 8px 6px; }

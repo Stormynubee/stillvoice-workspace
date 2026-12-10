@@ -212,6 +212,7 @@ export function createOverlay({ workspace, origin, preload, executable, sid, onF
       bridge = superviseSysBridge({
         executable, args: ['--overlay', '--demo-sid', sid, '--owner-pid', String(process.pid)],
         onFailure: fallback, onEvent, onDiagnostic: text => console.error('SysBridge:', text),
+        startupMs: 12_000,
       });
       const loaded = [dock.loadURL(origin + '/overlay.html#dock'), panel.loadURL(origin + '/overlay.html#panel')];
       await Promise.all([bridge.ready, ...loaded]);
