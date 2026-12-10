@@ -1,0 +1,69 @@
+{
+  "summary": "Frontend-only test of the StillVoice companion design pass in the dev browser harness (/companion-preview.html, fake bridge) using Playwright at 1920x1080. Covered JRN-1 to JRN-17, JRN-20, first run, language switching, contrast and the gallery. Every core journey passed, with no console errors or page errors in any run. npm test re-run: 284 tests, 283 passed, 0 failed, 1 skipped. Found several minor UX, i18n and design issues and no blockers.",
+  "verified_passing": [
+    "JRN-1: the dock is an open card at the bottom right (292px wide). It shows svg.companion-figure (83 nodes, eyes and shading), the img.companion-scene-art /companion/lakeshore.webp loaded (naturalWidth 960), the name Pip, the mood chip Calm and all 8 actions. Say hi shows the bubble 'Hi. We can go slowly.'",
+    "JRN-2/3: there are 7 species cards. Each card image /companion/card-<id>.webp is loaded (384x384 natural), rendered 126x126 with object-fit cover, with a name and a description. Hovering each card updates companion-live with the matching data-species and suggested name (Glow, Pebble, Fold, Rain, Reed, Lotus, Ripple).",
+    "JRN-4: dusk, mist and leaf each give a distinct set of fill colours.",
+    "JRN-5: the 5 moods each set data-mood and produce distinct markup. No sad or angry mood exists.",
+    "JRN-6: ctl-asleep sets the dock to sleepy. ctl-mood-* overrides the dock mood and the mood chip. ctl-mood-auto restores calm.",
+    "JRN-7/8: the dock svg runs 5 to 10 animations (cf-blink and cf-breathe present). Emulated prefers-reduced-motion with a reload gives 0 animations in the whole document. The ctl-reduce-motion .reduce-motion class also gives 0, and toggling it back gives 7.",
+    "JRN-9: the body step shows Age 6-12, Hair 7, Outfit 4, Skin tone 8, Clothing 4, Glasses Yes/No and Held item Book/Kite/Pencil. Every one of the 16 picks tested changed the preview svg. Age changes the scale (age 6 = 0.86, age 12 = 1.04). Arms and legs are visible.",
+    "JRN-10: choosing Lotus turtle, then Lotus, then leaf, then Done updates the dock: species lotus-turtle, aria-label Lotus, leaf fill. A typed name (TEST_Duck) also saves. Younger self with 'Little me' saves.",
+    "JRN-11: with ctl-fail-save on, saving shows 'The companion could not be saved.', the editor stays open and the dock is unchanged. Retrying succeeds.",
+    "JRN-12: scan highlight is a 4px blue outline. It cycles the form cards, then the 16 species-step choices (palette, mood, 7 species, Back). Lotus turtle was reached and chosen using only Scan and Select.",
+    "JRN-13: tabbing reaches every editor control and dock action in order, each with a 3px solid rgb(28,82,163) focus ring. Enter on the Pet card works.",
+    "JRN-14: ctl-growth-5 draws g[data-mark] reed, lamp, pebble, boat and firefly.",
+    "JRN-15: ctl-fold shows companion-dock-portrait (aria-label 'Quiet companion', 64x64, radius 999px, svg framing-portrait). Toggling again restores the open card.",
+    "JRN-16: ctl-old-pet and ctl-old-younger (no outfit field, defaults to T-shirt) render in the dock and editor with no errors.",
+    "JRN-17: the credit line 'Illustrations made with AI.' is present.",
+    "JRN-20: no banned words appear in the dock or editor text.",
+    "First run: the .companion-card chooser appears with the editor in card layout. It has a Not now button, and Pet leads to the 7 species cards.",
+    "Language: hi and or switch the editor and dock copy with no crashes.",
+    "Contrast: a custom WCAG check found no AA failures on the dock, editor form and species steps, or the bubble. axe is not installed, so this was a script check."
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CompanionEditor species step", "issue": "On entering the species step the first card (lamp-moth) gets auto-focus, which sets peek. The live preview therefore shows Lamp-moth 'Glow' even though the current/pressed species is Pebble otter. This is confusing when editing an existing pet.", "selector": "[data-testid=species-card-lamp-moth]", "priority": "LOW"},
+      {"component": "CompanionEditor species card peek", "issue": "onMouseLeave sets peek to null even when a different card still has keyboard focus, so the preview falls back to the saved species. There is also no onBlur reset. Repro: hover duckling, focus turtle, move the mouse away; the preview shows pebble-otter.", "selector": "[data-testid^=species-card-]", "priority": "LOW"},
+      {"component": "CompanionEditor younger-self preview name", "issue": "Switching from a pet (Pip) to Younger self shows the pet's name 'Pip' under the younger-self preview, because name is initialised from initial.name. It should reset to 'Little me' when the form changes.", "selector": "[data-testid=companion-live-name]", "priority": "LOW"},
+      {"component": "CompanionEditor name step", "issue": "For a pet, the name input is labelled 'Your name', which suggests the user's own name. Consider 'Pet name' or 'A name for your companion'.", "selector": "input[aria-label='Your name']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Language hi/or", "issue": "The dock actions 'Ask me a question', \"I'm stuck\" and 'Too much', the 'A question is waiting.' text and the manual question text are hard-coded English in Companion.jsx lines 236-241, 253 and 269. They are not passed through say(). In Hindi, the Calm mood chip 'शांत मन' and the Quiet action 'शांत' read almost the same.", "affected_selectors": ["[data-testid=companion-dock-panel] button"]},
+      {"flow": "Switch scan", "issue": "Scanning stops after every selection because advance() sets scanning false, so a switch user must press 'Scan choices' again on each step. scanIndex is not reset on step change. On the species step, the 8 palette and mood options are scanned before the 7 species cards (the main choice), which slows switch users down.", "affected_selectors": ["[data-scan-choice]", ".is-scan-target"]}
+    ],
+    "design_issues": [
+      {"screen": "First-run card (layout-card), species step", "issues": ["The live preview with palette and mood sits above the species grid. The card scrolls (scrollHeight 1735 vs clientHeight 678), so only 2 of the 7 species cards are visible without scrolling inside the card."]},
+      {"screen": "Mood preview", "issues": ["Glad and Sleepy look almost identical at preview and dock size (both are closed-eye arcs)."]},
+      {"screen": "Palettes", "issues": ["shore-duckling dusk and leaf, and paper-heron dusk and mist, are barely distinguishable in the gallery."]},
+      {"screen": "Species card art", "issues": ["card-pebble-otter.webp has an inner paper frame with a drop shadow, unlike the other 6 cards, so it looks inconsistent."]},
+      {"screen": "Younger self", "issues": ["Clay clothing on Bronze or Copper skin makes the T-shirt blend with the skin, so the figure looks shirtless. Consider an outline or contrast shift."]},
+      {"screen": "Hindi/Odia", "issues": ["Devanagari and Odia description text on species cards renders very small and is hard to read."]},
+      {"screen": "Memory jar (dock)", "issues": ["The 'OK to use with AI' checkbox sits centred alone under its label, which looks misaligned."]},
+      {"screen": "Harness only", "issues": ["harness-saved 'Saved to the fake bridge.' stays visible next to a later failed-save message. The harness layout breaks below about 400px wide (not a product surface)."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Localise the dock actions 'Ask me a question', \"I'm stuck\", 'Too much' and 'A question is waiting.' through say().",
+    "Species step: don't let the auto-focus peek override the selected species, or start focus on the pressed card. Don't clear peek on mouseleave when another card has focus.",
+    "Reset the preview name when switching from pet to younger-self.",
+    "Consider keeping scan mode on after a selection, resetting scanIndex per step, and scanning the species cards before palette and mood.",
+    "First-run card layout: show the species grid before the preview, or make the preview compact.",
+    "Make the Glad and Sleepy faces more distinct, and increase the palette difference for duckling and heron."
+  ],
+  "critical_code_review_comments": [
+    "Companion.jsx: hard-coded English strings bypass companionCopy (lines 236-241, 253, 269).",
+    "CompanionEditor.jsx: the scan effect does not reset scanIndex when the step changes. nodes[scanIndex] can be out of range until the next tick.",
+    "CompanionEditor.jsx: `name` is initialised from initial.name regardless of form, so it leaks the pet name into younger-self.",
+    "No node:, Buffer or CDN references found in the reviewed renderer files. Banned words appear only in the brain filter regex and the system prompt, not in the UI."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (no backend)", "frontend": "100% of requested journeys pass functionally; 4 minor UI bugs, 2 minor integration issues, design notes"},
+  "test_credentials": "None needed (fake bridge, no auth)",
+  "seed_data_creation": "None. Only in-memory fake bridge state was changed (TEST_Duck name); it resets on reload.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Harness at /companion-preview.html with ctl-* controls. Scope selectors to [data-testid=harness-editor] or [data-testid=companion-dock]. The scan interval is 1400ms. axe-core is not installed, so use a JS contrast check. Screenshots are in /app/.screenshots (01-24)."
+}
