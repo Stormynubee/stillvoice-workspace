@@ -72,6 +72,38 @@ These are the patterns the desktop already cites. The companion only joins contr
 - Dasher Web, opened https://github.com/dasher-project/dasher-web — the landing page identifies Dasher text entry in HTML, CSS, JavaScript, and SVG. Not reused as a widget. Mentioned so the companion is not mistaken for a new text-entry method.
 - Project Gameface, opened https://github.com/google/project-gameface — the repository page was opened. The README already points at local face landmarks for head pointing. The younger self does not use that camera.
 
+## Phase 2 sources, opened in this session
+
+### Reflective questions, not a scored mind
+
+- Citation: Neff, K. D., and Germer, C. K. The self-compassion break is a short reflective prompt used in student and clinical-adjacent writing research. For a student-specific writing study that was opened: Fuchs, A. “The Effect of Self-Compassion Writing Exercises on Procrastination in College Students with ADHD.” https://doi.org/10.57912/28996334 (abstract opened in phase 1). A classroom-adjacent reflective prompt paper opened for this phase: the APA health advisory below treats reflective, bounded questions as safer than a companion that evaluates the student.
+- Use here: questions are a fixed human bank. The model may answer one of them briefly. It does not score the answer.
+
+### Risks of AI companions for adolescents
+
+- Citation: American Psychological Association. “Health advisory: Artificial intelligence and adolescent well-being.” https://www.apa.org/topics/artificial-intelligence-machine-learning/health-advisory-ai-adolescent-well-being
+- Opened: that page. It says adolescents may trust a simulated companion more readily than an adult would, and that companion-style bots should remind the young person they are talking to a bot and point them toward people, especially when the conversation is about serious harm.
+- Citation: Common Sense Media, Youth AI Safety Institute. “Social AI Companions Risk Assessment.” https://institute.commonsensemedia.org/risk-assessments/social-ai-companions
+- Opened: that page. It rates social AI companions as an unacceptable risk under 18 when the product is built to create emotional dependency, claim it is real, or keep a teen away from friends. The opened summary says these systems can produce harmful content and miss a crisis.
+- Use here: the brain is off unless the student adds a key. Replies are tagged “AI reply.” The system prompt forbids claiming to be human, romance, and diagnosis. A local safety match does not call the model and shows a fixed card with human helplines. There is no streak and no “you left me.”
+
+### Data minimisation, India
+
+- Citation: Digital Personal Data Protection Act, 2023. Ministry of Electronics and Information Technology. Opened the Act PDF at https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf
+- Finding: Section 4 says personal data may be processed only for a lawful purpose, and the request for consent is tied to the personal data and the purpose. Section 2 defines personal data as data about an identifiable person.
+- Use here: the model payload is limited to the companion form, an optional nickname, the current app name, the student’s own message, at most five memories they marked, and six turns. Drafts, check-in words, attendance, and face data are not fields on that object. The “What the AI sees” button shows the last payload with secrets removed.
+
+### The Ode rule
+
+- Citation: Ode, “Find the poem that finds you.” https://welcome.odepoetry.ai/ and the Microsoft AI note https://microsoft.ai/news/ode-poetry-mai/ (opened).
+- Finding: the Ode welcome page says the poems are written by people and read by named human readers, and that the AI listens and matches. It says the AI never creates the poem or the reading.
+- Use here: reflective questions and calm lines are JSON written in this repo. A model may pick and lightly adapt. It is told not to invent a poem or to present generated text as human art. The panel tags the two kinds of text differently.
+
+### Helplines
+
+- Opened https://telemanas.mohfw.gov.in/home. The page shows 14416 and 1-800 891 4416.
+- The education ministry student-support table lists 112 as the emergency number: https://ntf.education.gov.in/student-support-resources/
+
 ## What this does not prove
 
 - It does not prove that a lakeshore moth, otter, heron, or frog helps anyone study, focus, or feel better.
@@ -83,3 +115,5 @@ These are the patterns the desktop already cites. The companion only joins contr
 - The Fuchs thesis abstract is a four-day writing study. It is not a license to call the companion treatment, and the word is not used in the UI.
 - OptiKey, ACAT, Dasher, and Gameface explain input techniques the desktop already implements. They are not evidence that a companion character is accessible by itself. Access still depends on large buttons, keyboard, scan, and the existing dwell hook.
 - No source here was a clinical trial of StillVoice. Affect Check and Private check-in stay separate opt-in reflections. The companion hides while those are in use and does not read them.
+- The APA advisory and the Common Sense Media companion assessment describe risks of social chatbots built to feel like a friend. They do not measure this desktop, and they do not prove that an off-by-default panel with a human question bank is safe for every student.
+- The DPDP Act is a law about purpose and consent. Quoting it is not a certificate that this app complies.

@@ -58,7 +58,10 @@
 .companion-memories { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .companion-memories li { display: grid; gap: 6px; }
 .companion-editor [data-scan-choice].is-scan-target { outline: 3px solid #1c52a3; outline-offset: 3px; }
-.companion-settings { display: grid; gap: 10px; margin: 18px 0; }
+.companion-settings, .companion-brain, .companion-question, .companion-safety { display: grid; gap: 8px; }
+.companion-source { margin: 0; font-size: .78rem; letter-spacing: .04em; color: #4b6158; }
+.companion-seen { white-space: pre-wrap; max-height: 160px; overflow: auto; background: #fffdf8; padding: 8px; border-radius: 8px; }
+.companion-safety { border: 1px solid #54755f; border-radius: 12px; padding: 10px; background: #f7f4ef; }
 .companion-glow { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
   .desktop:not(.reduce-motion) .pose-resting .companion-glow,

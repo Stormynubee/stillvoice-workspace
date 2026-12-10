@@ -28,6 +28,10 @@ Run `StillVoice-Workspace-Setup.exe` on Windows x64. A three-second boot animati
 - **Guide** walks through Large groups, Full keyboard, and Switch scan, with shortcuts to Write and Typing Practice. It also explains Face steering, Gaze calibration, dwell, and blink confirmation. The Hand and Face directional practice displays the last detected direction. [W3C pointer gesture guidance](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures)
 - **Browser** searches the web and opens public HTTPS pages inside the Windows app. It uses a separate in-memory browser session with site permissions, pop-ups and downloads disabled. **About PC** shows the workspace version, Windows build, architecture, processors and memory. [Electron remote content guidance](https://www.electronjs.org/docs/latest/tutorial/security/)
 
+## Companion
+
+StillVoice Companion is a study presence on this desktop. It can be a lakeshore creature or a younger self the student draws from choices. It is not therapy, not a crisis service, and it is not monitored. With the brain off, it uses short lines written by people. If the student adds their own provider key, replies are marked **AI reply** and questions from the bank are marked **Written by a person**. The model does not see drafts, journal, check-in words, attendance, or face data. A message that sounds like immediate danger is not sent to a model. The card points to a trusted adult, Tele-MANAS (14416 or 1-800 891 4416), and emergency 112.
+
 ## Private check-in
 
 On the Windows x64 framed app, with LAN off and the showcase overlay not requested, Focus and Write include **Check in now**. This is a private self-report. It does not use the camera or microphone, does not infer a feeling, and is not saved. Skip it and nothing is recorded.

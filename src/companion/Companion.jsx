@@ -5,6 +5,7 @@ import { MEMORY_OFF } from './schema.mjs';
 import { companionApi, companionCall, useCompanionStatus } from './client.js';
 import CompanionEditor from './CompanionEditor.jsx';
 import CompanionFigure from './Figure.jsx';
+import { BrainSettings, QuestionCard } from './BrainPanel.jsx';
 import './companion.css';
 
 const CHIPS = ['quiet mornings', 'reading by the window', 'short breaks'];
@@ -29,9 +30,11 @@ export function MemoryJar({ language, status }) {
       <label>{say('Remember that I like')}<input aria-label={say('Remember that I like')} maxLength={140} value={text} onChange={event => setText(event.target.value)}/></label>
       <button type="button" className="button" data-gesture disabled={text.trim().length < 2} onClick={() => void save('Remember that I like ' + text.trim() + '.')}>{say('Save memory')}</button>
     </>}
-    <ul className="companion-memories">
+      <ul className="companion-memories">
       {(status?.memories || []).map(item => <li key={item.id}>
         <span>{item.text}</span>
+        <label className="setting-row">{say('OK to use with AI')}<input type="checkbox" data-gesture checked={item.aiOk === true}
+          onChange={event => void companionCall('shareMemory', { id: item.id, aiOk: event.target.checked })}/></label>
         <button type="button" className="button" data-gesture onClick={() => void companionCall('delete', { id: item.id })}>{say('Delete this memory')}</button>
       </li>)}
     </ul>
@@ -57,6 +60,7 @@ export function CompanionSettings({ language = 'en' }) {
     <label className="setting-row">{say('Mute')}<input type="checkbox" data-gesture checked={status.muted} onChange={event => void companionCall('update', { muted: event.target.checked })}/></label>
     <label className="setting-row">{say(status.off ? 'Turn companion on' : 'Turn companion off')}<input type="checkbox" data-gesture checked={status.off} onChange={event => void companionCall('update', { off: event.target.checked })}/></label>
     {status.off && <p>{say('The companion stays off until you turn it on here.')}</p>}
+    <BrainSettings language={language}/>
     <button type="button" className="button" data-gesture onClick={() => setEditing(value => !value)}>{say('Change companion')}</button>
     {editing && <CompanionEditor language={language} initial={status} layout="page" onDone={() => setEditing(false)}/>}
     <MemoryJar language={language} status={status}/>
@@ -76,6 +80,7 @@ export default function CompanionDock({
   const [bubble, setBubble] = useState('');
   const [pose, setPose] = useState('resting');
   const [kiosk, setKiosk] = useState(false);
+  const [question, setQuestion] = useState(null);
   const blocked = focusLocked || affectOpen || checkInOpen || kiosk;
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
@@ -84,6 +89,15 @@ export default function CompanionDock({
   const appRef = useRef(app);
   const draftRef = useRef('');
   const draftCount = useRef(0);
+
+  useEffect(() => {
+    if (!status || (status.form !== 'pet' && status.form !== 'younger-self') || status.off) return undefined;
+    let live = true;
+    void companionCall('brainQuestion', { moment: 'start-of-day', language }).then(result => {
+      if (live && result?.question) setQuestion(result.question);
+    });
+    return () => { live = false; };
+  }, [status?.form, status?.off, language]);
 
   useEffect(() => {
     if (sessionStorage.getItem('stillvoice.companion.change') === '1') {
@@ -133,6 +147,9 @@ export default function CompanionDock({
     }
     if (previous.status !== 'finished' && focus.status === 'finished' && focus.phase === 'focus' && focus.mode !== 'stopwatch') {
       void moment('focus-done', 'focus-done:' + focus.completed);
+      void companionCall('brainQuestion', { moment: 'after-focus', language }).then(result => {
+        if (result?.question) setQuestion(result.question);
+      });
     }
   }, [focus]);
 
@@ -193,6 +210,7 @@ export default function CompanionDock({
   }
 
   return <aside className={'companion-dock' + (folded ? ' is-quiet' : '')} aria-label={say('Companion')}>
+    {question && !open && <p className="companion-line" role="status">A question is waiting.</p>}
     {bubble && !folded && <p className="companion-line" role="status">{bubble}</p>}
     <button type="button" className={folded ? 'companion-dot' : 'companion-open'} data-gesture data-workspace-control
       aria-expanded={open} aria-label={folded ? say('Quiet companion') : figureLabel}
@@ -204,13 +222,23 @@ export default function CompanionDock({
         <button type="button" className="button" data-gesture onClick={() => void hi()}>{say('Say hi')}</button>
         <button type="button" className="button" data-gesture onClick={() => setPanel('memory')}>{say('Memory jar')}</button>
         <button type="button" className="button" data-gesture aria-pressed={status.quiet} onClick={() => void companionCall('update', { quiet: !status.quiet })}>{say('Quiet')}</button>
-        <button type="button" className="button" data-gesture onClick={() => void companionCall('goodnight').then(result => showLine({ ...result, form: status.form }, true))}>{say('Good night')}</button>
+        <button type="button" className="button" data-gesture onClick={() => {
+          void companionCall('goodnight').then(result => showLine({ ...result, form: status.form }, true));
+          void companionCall('brainQuestion', { moment: 'end-of-day', language }).then(result => {
+            if (result?.question) setQuestion(result.question);
+          });
+        }}>{say('Good night')}</button>
+        <button type="button" className="button" data-gesture onClick={() => setQuestion({
+          id: 'manual', moment: 'start-of-day', text: "What's one small thing you want to finish today?",
+          quick: ['A small step', 'Not sure yet', 'I want a break'],
+        })}>{say('Ask me a question')}</button>
         <button type="button" className="button" data-gesture onClick={() => { setOpen(false); onOpenSettings?.(); }}>{say('Settings')}</button>
       </div>}
       {panel === 'memory' && <>
         <button type="button" className="button" data-gesture onClick={() => setPanel('home')}>{say('Back')}</button>
         <MemoryJar language={language} status={status}/>
       </>}
+      {question && <QuestionCard language={language} question={question} appName="Companion" onClose={() => setQuestion(null)}/>}
     </div>}
   </aside>;
 }

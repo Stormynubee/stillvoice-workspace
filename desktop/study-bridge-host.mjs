@@ -268,6 +268,14 @@ export async function createStudyBridgeHost({
       if (source.startsWith('discord:')) return discord.publish(source, id, publicStudyResult(result));
       return telegram.publish?.(source, id, publicStudyResult(result)) ?? false;
     },
+    commandCode() {
+      const current = settings.current();
+      return {
+        key: settings.decrypt('providerKey'),
+        endpoint: current.endpoint === 'moat' ? 'moat' : 'provider',
+        model: STUDY_PROVIDER_MODELS.includes(current.model) ? current.model : STUDY_PROVIDER_MODELS[0],
+      };
+    },
     close() { closed = true; invalidate(); return Promise.all([telegram.stop(), discord.stop()]); },
   };
 }

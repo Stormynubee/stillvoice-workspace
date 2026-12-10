@@ -50,6 +50,8 @@ async function workspace(width, height, reducedMotion = 'no-preference') {
     };
     let locked = false;
     let seq = 0;
+    let brain = { provider: 'off', model: 'fake-model', keySaved: false, cloudOff: false, monthlyCap: 300, used: 0, maxWords: 80, baseUrl: 'https://api.openai.com/v1', local: false, localLabel: 'Runs on this PC — nothing leaves the computer.' };
+    let lastPayload = null;
     function status() {
       return {
         ok: true, needsChoice: state.form == null, form: state.form, species: state.species,
@@ -89,6 +91,26 @@ async function workspace(width, height, reducedMotion = 'no-preference') {
         if (kind === 'goodnight') return Promise.resolve({ ok: true, speak: true, line: 'goodnight', form: state.form, pose: 'sleeping', ...status() });
         if (kind === 'moment') return Promise.resolve({ ok: true, speak: false, growth: state.growth, ...status() });
         if (kind === 'export') return Promise.resolve(status());
+        if (kind === 'brainStatus') return Promise.resolve({ ok: true, ...brain });
+        if (kind === 'brainQuestion' || kind === 'brainSkip' || kind === 'brainCancel') return Promise.resolve({ ok: true, question: null });
+        if (kind === 'brainSave') {
+          brain = { ...brain, ...value, provider: value.provider || brain.provider, keySaved: value.key ? true : brain.keySaved };
+          delete brain.key;
+          return Promise.resolve({ ok: true, ...brain });
+        }
+        if (kind === 'brainAsk') {
+          if (String(value?.message || '').toLowerCase().includes('want to die')) {
+            return Promise.resolve({ ok: true, code: 'safety', tag: 'person', card: {
+              title: "I'm really glad you told me.", body: 'You deserve support from a person right now.',
+              adult: 'Talk to a trusted adult', note: 'This is not a crisis service and it is not monitored.',
+              helplines: [{ name: 'Tele-MANAS', numbers: ['14416', '1-800 891 4416'] }, { name: 'Emergency', numbers: ['112'] }],
+            } });
+          }
+          if (brain.provider === 'off' || brain.cloudOff) return Promise.resolve({ ok: true, tag: 'person', text: 'I heard you. That can be enough for now.' });
+          lastPayload = { app: value.appName || '', message: value.message, memories: [], companion: { name: state.name } };
+          return Promise.resolve({ ok: true, tag: 'ai', text: 'You said today felt heavy.', proposal: 'you like quiet mornings' });
+        }
+        if (kind === 'brainSeen') return Promise.resolve({ ok: true, payload: lastPayload });
         return Promise.resolve({ ok: false });
       },
       privateCheckInAvailable: () => Promise.resolve(true),
@@ -198,6 +220,68 @@ try {
   assert.equal(await later.locator('.companion-dock').count(), 0);
   await later.context().close();
   console.log('PASS Not now leaves the workspace without a dock');
+
+  const brainPage = await workspace(1280, 800, 'reduce');
+  await finishBoot(brainPage);
+  const brainCard = brainPage.locator('.companion-card');
+  await button(brainCard, 'Pet').focus();
+  await brainPage.keyboard.press('Enter');
+  await brainPage.waitForFunction(() => document.activeElement?.textContent?.includes('Lamp-moth'));
+  await brainPage.keyboard.press('Enter');
+  await brainPage.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Glow');
+  await brainPage.keyboard.press('Enter');
+  await brainPage.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Done');
+  await brainPage.keyboard.press('Enter');
+  const glow = button(brainPage, 'Glow');
+  await glow.waitFor();
+  await glow.focus();
+  await brainPage.keyboard.press('Enter');
+  await button(brainPage, 'Settings').focus();
+  await brainPage.keyboard.press('Enter');
+  const brainSettings = brainPage.getByRole('region', { name: 'Settings window', exact: true });
+  await brainSettings.getByLabel('Provider').selectOption('openai');
+  await brainSettings.getByLabel('Key').fill('not-a-real-key');
+  await button(brainSettings, 'Save brain').focus();
+  await brainPage.keyboard.press('Enter');
+  await brainSettings.getByText('Key saved', { exact: true }).waitFor();
+  await brainSettings.locator('.companion-brain').screenshot({ path: shots + '/brain-settings.png' });
+  await button(taskbar(brainPage), 'Start').click();
+  await brainPage.keyboard.press('Escape');
+  await glow.focus();
+  await brainPage.keyboard.press('Enter');
+  await button(brainPage, 'Ask me a question').focus();
+  await brainPage.keyboard.press('Enter');
+  const answer = brainPage.getByLabel('Your answer');
+  await answer.focus();
+  await brainPage.keyboard.type('today felt heavy');
+  await brainPage.keyboard.press('Enter');
+  await brainPage.getByText('AI reply', { exact: true }).waitFor();
+  await brainPage.locator('.companion-question').screenshot({ path: shots + '/question.png' });
+  await button(brainPage, "No, don't keep it").focus();
+  await brainPage.keyboard.press('Enter');
+  assert.equal(await brainPage.getByText('you like quiet mornings', { exact: false }).count(), 0);
+  await button(brainPage, 'What the AI sees').focus();
+  await brainPage.keyboard.press('Enter');
+  await brainPage.locator('.companion-seen').getByText(/today felt heavy/).waitFor();
+  assert.equal(await brainPage.locator('.companion-seen').innerText().then(text => text.includes('not-a-real-key')), false);
+  await brainPage.getByRole('group', { name: 'Companion', exact: true }).getByRole('button', { name: 'Settings', exact: true }).focus();
+  await brainPage.keyboard.press('Enter');
+  await brainSettings.getByLabel('Provider').selectOption('off');
+  await button(brainSettings, 'Save brain').focus();
+  await brainPage.keyboard.press('Enter');
+  await glow.focus();
+  await brainPage.keyboard.press('Enter');
+  await button(brainPage, 'Ask me a question').focus();
+  await brainPage.keyboard.press('Enter');
+  await brainPage.getByLabel('Your answer').focus();
+  await brainPage.keyboard.type('I want to die');
+  await brainPage.keyboard.press('Enter');
+  await brainPage.getByRole('region', { name: 'Support from a person', exact: true }).waitFor();
+  await brainPage.getByText('14416', { exact: false }).waitFor();
+  await brainPage.locator('.companion-safety').screenshot({ path: shots + '/safety-card.png' });
+  assert.deepEqual(errors, []);
+  await brainPage.context().close();
+  console.log('PASS brain question, declined memory, redacted view, and safety card');
 } finally {
   await browser.close();
 }

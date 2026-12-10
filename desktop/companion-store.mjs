@@ -78,7 +78,7 @@ export async function createCompanionStore({
       try {
         const text = open(item.text);
         if (typeof text !== 'string' || !text.trim()) return [];
-        return [{ id: item.id, text, source: item.source, createdAt: item.createdAt }];
+        return [{ id: item.id, text, source: item.source, createdAt: item.createdAt, aiOk: item.aiOk === true }];
       } catch { return []; }
     });
   }
@@ -132,7 +132,7 @@ export async function createCompanionStore({
     const sentence = cleanMemory(text);
     if (!sentence) return { ok: false, message: 'Add a few words to remember.' };
     if (!secure()) return { ok: false, code: 'insecure', message: MEMORY_OFF };
-    const entry = { id: randomUUID(), text: seal(sentence), source: 'said', createdAt: now() };
+    const entry = { id: randomUUID(), text: seal(sentence), source: 'said', createdAt: now(), aiOk: false };
     await persist({ ...value, memories: [...value.memories, entry].slice(-40) });
     return { ok: true, ...status() };
   }
@@ -162,6 +162,11 @@ export async function createCompanionStore({
     if (kind === 'remember') return remember(input?.text);
     if (kind === 'delete') {
       await persist({ ...value, memories: value.memories.filter(item => item.id !== input?.id) });
+      return { ok: true, ...status() };
+    }
+    if (kind === 'shareMemory') {
+      const aiOk = input?.aiOk === true;
+      await persist({ ...value, memories: value.memories.map(item => item.id === input?.id ? { ...item, aiOk } : item) });
       return { ok: true, ...status() };
     }
     if (kind === 'forget') {
