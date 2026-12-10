@@ -408,6 +408,21 @@ body { background: #f7f4ef; }
   .mood-icon { flex-basis: 25px; }
 }
 
+.boot-prelude-footer, .startup-foot { position: relative; }
+.companion-boot-line, .companion-boot-change {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -2.2em;
+  margin: 0;
+  text-align: center;
+  font-family: "Segoe UI", sans-serif;
+  font-size: .95rem;
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .startup.checkin-entering .startup-content { animation: none; }
   .startup #skip-motion { visibility: hidden; }

@@ -38,6 +38,7 @@ import VisualCalibration from './camera/VisualCalibration.jsx';
 import { Connect, usePairing } from './connect/index.jsx';
 import { StudyBridgeControls } from './connect/StudyBridge.jsx';
 import { useStudyBridge } from './connect/useStudyBridge.jsx';
+import CompanionDock, { CompanionSettings } from './companion/Companion.jsx';
 import { AppIcon, PaperMark, paperPins } from './PaperIcons.jsx';
 import WorkspaceHome from './WorkspaceHome.jsx';
 import './campus.css';
@@ -848,6 +849,21 @@ export default function App({ mood }) {
     return () => globalThis.removeEventListener('keydown', escape);
   }, [popup, assistantOpen, numbers.targets.length, numbers.clear]);
   useEffect(() => {
+    function onKey(event) {
+      if (event.key !== 'F6' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, .xterm, .terminal-viewport')) return;
+      const stops = [...document.querySelectorAll('[data-workspace-control]')].filter(node => node instanceof HTMLElement && !node.hidden && node.getClientRects().length);
+      if (!stops.length) return;
+      event.preventDefault();
+      const index = stops.indexOf(document.activeElement);
+      const step = event.shiftKey ? -1 : 1;
+      stops[(index + step + stops.length) % stops.length].focus({ preventScroll: true });
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
     const listener = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', listener);
     void globalThis.stillvoiceDesktop?.fullscreen?.().then(setFullscreen).catch(() => {});
@@ -1020,6 +1036,7 @@ export default function App({ mood }) {
         <label className="setting-row">{t('Reduce motion')}<input type="checkbox" data-gesture checked={appearance.reducedMotion} onChange={e => settings('reducedMotion', e.target.checked)}/></label>
         <label className="setting-row">{t('Do not disturb')}<input type="checkbox" data-gesture checked={preferences.dnd} onChange={e => settings('dnd', e.target.checked)}/></label>
       </section>
+      <CompanionSettings language={preferences.language}/>
       <div id="personalization-settings"><Personalization preferences={desktopOptions} custom={wallpaper} settings={settings} t={t}/></div>
       <TaskbarPreferences preferences={preferences} desktopOptions={desktopOptions} settings={settings} t={t}/>
       <section><h2>{t('Devices')}</h2><MicrophonePicker id={state.settings.microphoneId} onChange={value => settings('microphoneId', value)} active={microphoneLease.isBusy()}/>
@@ -1145,6 +1162,9 @@ export default function App({ mood }) {
           onClick={study.dismissMessage}>Dismiss Study Bridge message</button>}
       </aside>}
     </main>
+    <CompanionDock language={preferences.language} app={app} focus={state.focus} tasks={state.tasks}
+      focusLocked={focusLocked} affectOpen={app === 'affect'} checkInOpen={privateCheckIn.open}
+      roomQuiet={Boolean(appearance.quiet || preferences.dnd)} onOpenSettings={() => openApp('settings')}/>
     {popup && <button className="close-layer" aria-label="Close menu" onClick={() => setPopup(null)}/>}
     {popup === 'start' && <StartMenu openApp={openApp} state={state} onDraft={openDraft} runPower={runPower} t={t}/>}
     {popup === 'notices' && <Notifications notices={notices} quiet={preferences.dnd} openApp={openApp} t={t} formatDate={formatDate}
@@ -1190,7 +1210,7 @@ export default function App({ mood }) {
     </section>}
     {(!overlayActive || media.air) && <nav ref={tray} className={'taskbar ' + (preferences.barLayout === 'centered' ? 'bar-centered ' : '') + (preferences.barMotion ? 'bar-motion' : '')}
       aria-label={t('Taskbar')} tabIndex={0} onContextMenu={event => showContext(event, 'taskbar')} onKeyDown={event => contextKey(event, 'taskbar')}>
-      <div className="taskbar-start"><button className="paper-start-button" type="button" data-voice-nav="tray:start" aria-expanded={popup === 'start'} data-gesture onClick={() => setPopup(popup === 'start' ? null : 'start')}><PaperMark size={29}/><span>{t('Start')}</span></button>
+      <div className="taskbar-start"><button className="paper-start-button" type="button" data-voice-nav="tray:start" data-workspace-control="" aria-expanded={popup === 'start'} data-gesture onClick={() => setPopup(popup === 'start' ? null : 'start')}><PaperMark size={29}/><span>{t('Start')}</span></button>
         {[...preferences.pins.filter(id => !closedApps.includes(id)), ...runningApps.filter(id => !preferences.pins.includes(id))].map(id => {
           const item = apps.find(entry => entry.id === id);
           if (!item) return null;
@@ -1204,7 +1224,7 @@ export default function App({ mood }) {
         })}</div>
       {(state.focus.status === 'running' || state.focus.status === 'paused') && <button className="tray-timer" data-gesture onClick={() => openApp('focus')} aria-label="Open running focus session"><Timer size={18}/>{timeLabel(remainingMs(state.focus, now), state.focus.mode === 'stopwatch')}</button>}
       <div className="taskbar-end"><button data-gesture aria-expanded={assistantOpen} onClick={() => { setPopup(null); setAssistantOpen(!assistantOpen); }}><Feather size={22}/><span>Quill</span></button>
-        <button className="quick-button" data-gesture aria-expanded={popup === 'quick'} onClick={() => setPopup(popup === 'quick' ? null : 'quick')}><Settings2 size={22}/><span>{t('Quick settings')}</span></button>
+        <button className="quick-button" data-gesture data-workspace-control="" aria-expanded={popup === 'quick'} onClick={() => setPopup(popup === 'quick' ? null : 'quick')}><Settings2 size={22}/><span>{t('Quick settings')}</span></button>
         <DateTray expanded={popup === 'notices'} toggle={() => setPopup(popup === 'notices' ? null : 'notices')}
           notices={notices} quiet={preferences.dnd} t={t} formatDate={formatDate} clockVisible={desktopOptions.clockVisible}/>
         {(media.status === 'live' || micOn) && <button className="live-device" data-gesture onClick={() => setPopup('quick')}>{[media.status === 'live' && 'Camera on', micOn && 'Mic on'].filter(Boolean).join(' · ')}</button>}

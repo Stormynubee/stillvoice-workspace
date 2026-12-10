@@ -22,6 +22,7 @@ import { createOverlay, showOverlaySplash } from './overlay-windows.mjs';
 import { resolveSysBridge } from './sysbridge.mjs';
 import { createStudyBridgeHost } from './study-bridge-host.mjs';
 import { createAttendanceHost } from './attendance-host.mjs';
+import { companionSenderAllowed, createCompanionStore } from './companion-store.mjs';
 import { createAttendanceRuntime } from './attendance-runtime.mjs';
 import { createStudyUsb } from './study-usb.mjs';
 
@@ -449,6 +450,11 @@ async function prepare() {
   });
   ipcMain.handle('stillvoice:attendance:kiosk', (event, kind, value) =>
     kioskSender(event) && attendance ? attendance.handle(kind, value, 'kiosk') : null);
+  const companion = await createCompanionStore({ directory: app.getPath('userData'), safeStorage });
+  ipcMain.handle('stillvoice:companion', (event, kind, value) => {
+    if (!companionSenderAllowed({ trusted: trustedSender(event), kiosk: kioskSender(event) })) return null;
+    return companion.handle(kind, value, 'staff');
+  });
   ipcMain.handle('stillvoice:study:config', (event, kind, value) =>
     trustedSender(event) && (kind === 'status' || studyAvailable()) ? study.configure(kind, value) : null);
   ipcMain.handle('stillvoice:study:availability', event => Boolean(trustedSender(event) && studyAvailable()));

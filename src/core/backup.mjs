@@ -1,3 +1,4 @@
+import { companionBackupSlice } from '../companion/schema.mjs';
 import { citationOf } from './citation.mjs';
 import { journalSubjectNamed, normalizeJournal } from './journal.mjs';
 import { apps, createInitialState, normalizeState } from './workspace.mjs';
@@ -71,7 +72,7 @@ async function serialize(records) {
   return output;
 }
 
-export async function buildBackup(snapshot, { subjectId, includeRecordings = false } = {}) {
+export async function buildBackup(snapshot, { subjectId, includeRecordings = false, companion = null, includeCompanionMemories = false } = {}) {
   const input = { ...snapshot, journal: normalizeJournal(snapshot.journal), label: 'StillVoice workspace' };
   const selected = subjectId ? selectSubject(input, subjectId)
     : { ...input, recordings: includeRecordings ? input.recordings : [] };
@@ -82,6 +83,10 @@ export async function buildBackup(snapshot, { subjectId, includeRecordings = fal
     workspace: validatedWorkspace(selected.workspace), journal: selected.journal,
   };
   for (const key of FILES) data[key] = await serialize(selected[key]);
+  if (!subjectId && companion) {
+    const slice = companionBackupSlice(companion, includeCompanionMemories === true);
+    if (slice) data.companion = slice;
+  }
   const payload = JSON.stringify(data);
   if (encoder.encode(payload).byteLength > MAX_BACKUP_BYTES - 512) throw new Error('This backup exceeds 64 MB.');
   return JSON.stringify({ format: FORMAT, version: 1, sha256: await backupDigest(payload), data });
@@ -195,5 +200,9 @@ export async function readBackup(text) {
   const result = { id: sha256, label: data.label.trim().slice(0, 100), scope: data.scope, workspace, journal };
   for (const key of FILES) result[key] = await decodeRecords(data[key], key);
   result.unavailable = unavailableReferences(workspace, journal, result.documents);
+  if (isRecord(data.companion)) {
+    const slice = companionBackupSlice(data.companion, Array.isArray(data.companion.memories));
+    if (slice) result.companion = slice;
+  }
   return result;
 }

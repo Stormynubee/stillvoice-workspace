@@ -1,0 +1,22 @@
+{
+  "pet": {
+    "greet": ["Hello. I am glad you are here.", "Hi. We can go slowly."],
+    "welcome-back": ["Welcome back. Your place is still here.", "Welcome back. Nothing was lost."],
+    "focus-start": ["I will sit with you while you focus.", "Begin when you are ready."],
+    "focus-done": ["You finished that focus. That is enough.", "A quiet lamp for the session you finished."],
+    "draft-saved": ["Your words are saved.", "That page is kept."],
+    "task-done": ["You finished a task. I am glad.", "One task is done. Rest if you want."],
+    "goodnight": ["Good night. I will be here tomorrow.", "Rest well. There is nothing to catch up."],
+    "here": ["I am here if you want me.", "No rush. I am here if you want me."]
+  },
+  "younger": {
+    "greet": ["This is you, a little earlier.", "Hello from a gentler year."],
+    "welcome-back": ["Welcome back. You could always step away.", "Welcome back. Nothing broke."],
+    "focus-start": ["You can begin. I will stay nearby.", "Start when you want. I am here."],
+    "focus-done": ["You finished. That was real work.", "That session is done. Be gentle today."],
+    "draft-saved": ["You kept those words.", "Your page is safe with you."],
+    "task-done": ["You finished one task.", "One thing is done. That counts."],
+    "goodnight": ["Good night. Tomorrow can be small.", "Rest. I will be here in the morning."],
+    "here": ["I am here if you want me.", "You can ignore me. I will stay kind."]
+  }
+}

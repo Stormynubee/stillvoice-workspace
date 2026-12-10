@@ -10,6 +10,8 @@ export default function WorkspaceBackup({ state, subject, switchProfile }) {
   const inputId = useId()
   const busyRef = useRef(false)
   const [includeRecordings, setIncludeRecordings] = useState(false)
+  const [includeMemories, setIncludeMemories] = useState(false)
+  const companionReady = typeof globalThis.stillvoiceDesktop?.companion === 'function'
   const [candidate, setCandidate] = useState(null)
   const [profiles, setProfiles] = useState(() => subject ? [] : recoveryProfiles())
   const [busy, setBusy] = useState(false)
@@ -28,7 +30,14 @@ export default function WorkspaceBackup({ state, subject, switchProfile }) {
   function exportBackup() {
     return run('Preparing your backup…', async () => {
       const files = await fileSnapshot()
-      const backup = await buildBackup({ workspace: state, ...files }, { subjectId: subject?.id, includeRecordings })
+      let companion = null
+      if (!subject && companionReady) {
+        try { companion = await globalThis.stillvoiceDesktop.companion('export', { includeMemories }) }
+        catch { companion = null }
+      }
+      const backup = await buildBackup({ workspace: state, ...files }, {
+        subjectId: subject?.id, includeRecordings, companion, includeCompanionMemories: includeMemories,
+      })
       const name = subject ? filename(subject.name, 'Subject') : 'StillVoice'
       download(backup, name + '.stillvoice.json', 'application/json')
       setNotice('Backup downloaded.')
@@ -53,6 +62,9 @@ export default function WorkspaceBackup({ state, subject, switchProfile }) {
     if (!backup) return
     void run('Restoring and verifying the local copy…', async () => {
       const profile = await restoreProfile(backup)
+      if (backup.companion && globalThis.stillvoiceDesktop?.companion) {
+        await globalThis.stillvoiceDesktop.companion('restore', backup.companion)
+      }
       setProfiles(recoveryProfiles())
       setCandidate(null)
       setNotice(profile.label + ' is ready to open.')
@@ -71,6 +83,8 @@ export default function WorkspaceBackup({ state, subject, switchProfile }) {
     {activeRecovery && <p className="soft">Recovery profile · {activeRecovery.label}</p>}
     <label className="setting-row">Include saved recordings in backup<input type="checkbox" data-gesture checked={includeRecordings}
       onChange={event => setIncludeRecordings(event.target.checked)} disabled={busy} /></label>
+    {companionReady && <label className="setting-row">Include companion memories<input type="checkbox" data-gesture checked={includeMemories}
+      onChange={event => setIncludeMemories(event.target.checked)} disabled={busy} /></label>}
     <div className="actions">
       <button className="button" data-gesture disabled={busy} onClick={exportBackup}><Download size={17} aria-hidden="true" /> Export workspace backup</button>
       <button className="button" data-gesture disabled={busy} onClick={() => input.current?.click()}><FolderOpen size={17} aria-hidden="true" /> Choose backup</button>

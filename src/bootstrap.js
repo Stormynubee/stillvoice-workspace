@@ -1,4 +1,6 @@
 import { localize, languageInfo } from './core/shell.mjs';
+import { companionCopy } from './companion/copy.mjs';
+import { companionLine } from './companion/lines.mjs';
 import { bootIntroDelay } from './core/boot-timing.mjs';
 import { version } from '../package.json';
 import { activeRecovery, workspaceKey } from './core/profile-scope.mjs';
@@ -128,6 +130,32 @@ form.addEventListener('submit', event => {
   if (selectedMood()) open(selectedMood());
 });
 skip.addEventListener('click', () => open());
+
+function showReturningCompanion() {
+  const ask = globalThis.stillvoiceDesktop?.companion;
+  if (typeof ask !== 'function' || phone) return;
+  void ask('status').then(status => {
+    if (!status || status.needsChoice || status.off || status.form === 'later' || !status.name) return;
+    for (const change of splash.querySelectorAll('[data-companion-change]')) {
+      change.textContent = companionCopy(language, 'Change companion');
+      change.hidden = false;
+      change.addEventListener('click', () => sessionStorage.setItem('stillvoice.companion.change', '1'), { once: true });
+    }
+    if (status.muted || status.quiet) return;
+    void ask('greet').then(result => {
+      if (!result?.speak || !result.line) return;
+      const sentence = companionLine(language, status.form, result.line);
+      for (const greeting of splash.querySelectorAll('[data-companion-greeting]')) {
+        const strong = document.createElement('strong');
+        strong.textContent = status.name;
+        greeting.replaceChildren(strong, document.createTextNode(' ' + sentence));
+        greeting.hidden = false;
+        setTimeout(() => { greeting.hidden = true; }, 2000);
+      }
+    }).catch(() => {});
+  }).catch(() => {});
+}
+showReturningCompanion();
 
 const recovery = setTimeout(() => {
   status.textContent = t('Take your time. StillVoice is still opening.');
