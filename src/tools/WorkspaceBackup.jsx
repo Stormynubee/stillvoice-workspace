@@ -34,6 +34,10 @@ export default function WorkspaceBackup({ state, subject, switchProfile }) {
       if (!subject && companionReady) {
         try { companion = await globalThis.stillvoiceDesktop.companion('export', { includeMemories }) }
         catch { companion = null }
+        if (companion && localStorage.getItem('stillvoice.stuck.include') === '1') {
+          try { companion = { ...companion, includeStuckCounts: true, stuckCounts: JSON.parse(localStorage.getItem('stillvoice.stuck.counts') || '{}') }; }
+          catch { /* counts stay out of the backup */ }
+        }
       }
       const backup = await buildBackup({ workspace: state, ...files }, {
         subjectId: subject?.id, includeRecordings, companion, includeCompanionMemories: includeMemories,

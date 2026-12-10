@@ -6,6 +6,7 @@ import { companionApi, companionCall, useCompanionStatus } from './client.js';
 import CompanionEditor from './CompanionEditor.jsx';
 import CompanionFigure from './Figure.jsx';
 import { BrainSettings, QuestionCard } from './BrainPanel.jsx';
+import { StuckSettings, stuckSelf } from './stuck/StuckHelp.jsx';
 import './companion.css';
 
 const CHIPS = ['quiet mornings', 'reading by the window', 'short breaks'];
@@ -61,6 +62,7 @@ export function CompanionSettings({ language = 'en' }) {
     <label className="setting-row">{say(status.off ? 'Turn companion on' : 'Turn companion off')}<input type="checkbox" data-gesture checked={status.off} onChange={event => void companionCall('update', { off: event.target.checked })}/></label>
     {status.off && <p>{say('The companion stays off until you turn it on here.')}</p>}
     <BrainSettings language={language}/>
+    <StuckSettings/>
     <button type="button" className="button" data-gesture onClick={() => setEditing(value => !value)}>{say('Change companion')}</button>
     {editing && <CompanionEditor language={language} initial={status} layout="page" onDone={() => setEditing(false)}/>}
     <MemoryJar language={language} status={status}/>
@@ -232,6 +234,7 @@ export default function CompanionDock({
           id: 'manual', moment: 'start-of-day', text: "What's one small thing you want to finish today?",
           quick: ['A small step', 'Not sure yet', 'I want a break'],
         })}>{say('Ask me a question')}</button>
+        <button type="button" className="button" data-gesture onClick={() => stuckSelf()}>I'm stuck</button>
         <button type="button" className="button" data-gesture onClick={() => { setOpen(false); onOpenSettings?.(); }}>{say('Settings')}</button>
       </div>}
       {panel === 'memory' && <>

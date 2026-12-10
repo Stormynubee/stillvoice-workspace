@@ -11,6 +11,8 @@ export default function SwitchKeyboard({ groups, media, speed, setSpeed, blocked
   const [index, setIndex] = useState(0);
   const [path, setPath] = useState([]);
   const panel = useRef(null);
+  const hold = useRef(0);
+  const held = useRef(false);
   const acquire = useRef(null);
   const gate = useRef(null);
   if (!gate.current) gate.current = createActivationGate();
@@ -97,7 +99,15 @@ export default function SwitchKeyboard({ groups, media, speed, setSpeed, blocked
     <div className="actions">
       <button className="button" type="button" data-gesture onClick={active ? pause : () => start()}>{active ? 'Pause scanning' : 'Start scanning'}</button>
       {cameraReady && !scanSwitch && <button className="button" type="button" data-gesture onClick={() => start(direction)}>Use camera switch</button>}
-      {active && <button className="button primary switch-select" type="button" data-gesture onClick={activateCurrent}>Select highlight</button>}
+      {active && <button className="button primary switch-select" type="button" data-gesture
+        onPointerDown={() => {
+          const wait = Number(localStorage.getItem('stillvoice.stuck.longPress')) || 1500;
+          held.current = false;
+          hold.current = setTimeout(() => { hold.current = 0; held.current = true; dispatchEvent(new Event('stillvoice:stuck-self')); }, wait);
+        }}
+        onPointerUp={() => { if (hold.current) { clearTimeout(hold.current); hold.current = 0; } }}
+        onPointerLeave={() => { if (hold.current) { clearTimeout(hold.current); hold.current = 0; } }}
+        onClick={() => { if (held.current) { held.current = false; return; } activateCurrent(); }}>Select highlight</button>}
     </div>
     <p className="soft">{cameraReady && scanSwitch ? 'Return to center, pause, then move in your chosen direction and hold briefly.' : 'Use Space, Enter, or Select highlight when the scan is running.'}</p>
     {!cameraReady && <p className="soft">For a camera switch, enable Hand or Face motion input in Camera first.</p>}

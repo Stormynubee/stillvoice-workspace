@@ -48,6 +48,9 @@ export default function Camera({ media, onPractice, onDwellChange }) {
   const gaze = media.mode === 'gaze'
   const face = gaze || media.mode === 'face'
   const blink = face && visual.confirmation === 'blink'
+  useEffect(() => {
+    document.documentElement.dataset.blinkReady = visual.readiness?.blink ? '1' : ''
+  }, [visual.readiness?.blink])
   const tracked = media.trackingStatus === 'active' && media.trackingSignal === 'ready'
   const allowInput = media.canEnableMotion
   const signal = signalCopy[media.trackingSignal] || ''

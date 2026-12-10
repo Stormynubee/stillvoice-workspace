@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld(
     privateCheckInAvailable: () => ipcRenderer.invoke('stillvoice:check-in:available'),
     voicePrepare: () => ipcRenderer.invoke('stillvoice:voice:prepare'),
     onVoiceSuspended: callback => subscribe('stillvoice:voice:suspended', callback),
+    onScreenLock: callback => subscribe('stillvoice:screen-lock', callback),
     wakeAvailable: () => ipcRenderer.invoke('stillvoice:wake:available'),
     wakeStart: () => ipcRenderer.invoke('stillvoice:wake:start'),
     wakeFeed: (id, audio) => {

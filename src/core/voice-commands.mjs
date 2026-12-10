@@ -56,6 +56,13 @@ const knownCommands = new Map([
   ['previous page', { kind: 'reader-page', direction: -1 }],
   ['next page', { kind: 'reader-page', direction: 1 }],
   ['go back', { kind: 'go-back' }],
+  ["i'm stuck", { kind: 'stuck' }],
+  ['im stuck', { kind: 'stuck' }],
+  ['help me', { kind: 'stuck' }],
+  ['मैं अटक गया', { kind: 'stuck' }],
+  ['मदद करो', { kind: 'stuck' }],
+  ['ମୁଁ ଅଟକିଛି', { kind: 'stuck' }],
+  ['ସାହାଯ୍ୟ କର', { kind: 'stuck' }],
 ]);
 
 export function voiceCommand(text) {

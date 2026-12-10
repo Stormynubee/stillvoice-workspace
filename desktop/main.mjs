@@ -577,7 +577,11 @@ async function prepare() {
   powerMonitor.on('lock-screen', suspendVoice);
   powerMonitor.on('suspend', () => { suspended = true; refreshStudyAvailability(); });
   powerMonitor.on('resume', () => { suspended = false; refreshStudyAvailability(); });
-  powerMonitor.on('lock-screen', () => { windowsLocked = true; refreshStudyAvailability(); });
+  powerMonitor.on('lock-screen', () => {
+    windowsLocked = true;
+    refreshStudyAvailability();
+    if (appWindow && !appWindow.isDestroyed()) appWindow.webContents.send('stillvoice:screen-lock');
+  });
   powerMonitor.on('unlock-screen', () => { windowsLocked = false; refreshStudyAvailability(); });
   powerMonitor.on('suspend', () => { void terminal.closeOwner(); });
   powerMonitor.on('lock-screen', () => { void terminal.closeOwner(); });

@@ -4,7 +4,7 @@ const letters = {
   hi: /\p{Script=Devanagari}/u,
   or: /\p{Script=Oriya}/u,
 };
-const starters = {
+export const starterPhrases = {
   en: [
     'I need a moment to finish this sentence.', 'Can you help me with this question?',
     'I am ready to read my notes. I would like to take a short break.',
@@ -100,7 +100,7 @@ export function suggestWords(draft, memory, language) {
       last = lower;
     }
   }
-  for (const text of starters[lang]) read(text, 1);
+  for (const text of starterPhrases[lang]) read(text, 1);
   for (const text of memory.slice(0, 6)) read(text.slice(-4000), 3);
   return [...dictionary.values()].sort((a, b) => b.weight - a.weight || a.token.length - b.token.length).slice(0, 4).map(entry => entry.token);
 }

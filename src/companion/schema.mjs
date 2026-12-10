@@ -85,6 +85,11 @@ export function companionBackupSlice(profile, includeMemories = false) {
   if (includeMemories && Array.isArray(profile.memories)) {
     slice.memories = profile.memories.filter(item => sealedMemory(item)).slice(0, 40);
   }
+  if (profile.includeStuckCounts === true && profile.stuckCounts && typeof profile.stuckCounts === 'object') {
+    slice.stuckCounts = Object.fromEntries(Object.entries(profile.stuckCounts).slice(0, 8).map(([id, row]) => [id, {
+      offered: Number(row?.offered) || 0, accepted: Number(row?.accepted) || 0, dismissed: Number(row?.dismissed) || 0,
+    }]));
+  }
   return slice;
 }
 

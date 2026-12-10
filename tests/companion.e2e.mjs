@@ -41,7 +41,7 @@ const browser = await chromium.launch({ headless: true, channel: process.env.STI
 });
 const errors = [];
 
-async function workspace(width, height, reducedMotion = 'no-preference') {
+async function workspace(width, height, reducedMotion = 'no-preference', clock = false) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion, permissions: ['microphone'] });
   await context.addInitScript(() => {
     const state = {
@@ -124,7 +124,9 @@ async function workspace(width, height, reducedMotion = 'no-preference') {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', error => errors.push(error.message));
+  if (clock) await page.clock.install();
   await page.goto(origin + '/', { waitUntil: 'commit' });
+  if (clock) await page.clock.resume();
   return page;
 }
 
@@ -282,6 +284,96 @@ try {
   assert.deepEqual(errors, []);
   await brainPage.context().close();
   console.log('PASS brain question, declined memory, redacted view, and safety card');
+
+  const stuck = await workspace(1280, 800, 'no-preference', true);
+  stuck.setDefaultTimeout(20000);
+  await finishBoot(stuck);
+  await button(stuck.locator('.companion-card'), 'Not now').click();
+  await stuck.locator('.companion-card').waitFor({ state: 'detached' });
+  await launchApp(stuck, 'Settings');
+  const stuckSettings = stuck.getByRole('region', { name: 'Settings window', exact: true });
+  await stuckSettings.getByLabel('Notice when I might be stuck').click();
+  const consent = stuck.locator('.stuck-consent');
+  await consent.waitFor();
+  await consent.screenshot({ path: shots + '/stuck-consent.png' });
+  await button(consent, 'Turn noticing on').click();
+  const draftWindow = await launchApp(stuck, 'Write');
+  const draft = draftWindow.getByRole('textbox', { name: 'Draft', exact: true });
+  await draft.click();
+  await stuck.keyboard.type('a');
+  await stuck.clock.fastForward(95_000);
+  const hand = stuck.getByRole('button', { name: 'A hand is here' });
+  await hand.waitFor();
+  await hand.screenshot({ path: shots + '/stuck-glow.png' });
+  await hand.click();
+  const ladder = stuck.getByRole('dialog', { name: 'Want a hand?' });
+  await ladder.waitFor();
+  await ladder.screenshot({ path: shots + '/stuck-ladder-write.png' });
+  await button(ladder, 'Make this smaller').click();
+  await ladder.getByText('Three small steps were added.').waitFor();
+  await button(ladder, 'Why did you show up?').click();
+  await ladder.getByText('You paused for a while after writing.').waitFor();
+  await button(ladder, 'Not now').click();
+  await stuck.getByText('Waiting longer before this notice today.').waitFor();
+  await stuck.keyboard.press('Control+Shift+H');
+  await ladder.waitFor();
+  await ladder.screenshot({ path: shots + '/stuck-ladder-self.png' });
+  await button(ladder, 'Make dwell slower').click();
+  await ladder.getByText(/Dwell is now/).waitFor();
+  await button(ladder, 'Undo').click();
+  await ladder.getByText('Undone.').waitFor();
+  await button(ladder, 'Close').click();
+  async function ladderShot(name, expected, prepare) {
+    await stuck.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('stillvoice.stuck.v1'));
+      saved.lastOfferAt = 0;
+      saved.notNowUntil = 0;
+      saved.offersToday = 1;
+      localStorage.setItem('stillvoice.stuck.v1', JSON.stringify(saved));
+    });
+    await stuck.reload({ waitUntil: 'commit' });
+    await stuck.clock.resume();
+    await finishBoot(stuck);
+    const card = stuck.locator('.companion-card');
+    if (await card.count()) {
+      await button(card, 'Not now').click();
+      await card.waitFor({ state: 'detached' });
+    }
+    await prepare();
+    await stuck.clock.fastForward(2_000);
+    const next = stuck.getByRole('button', { name: 'A hand is here' });
+    await next.waitFor();
+    await next.click();
+    const panel = stuck.getByRole('dialog', { name: 'Want a hand?' });
+    await button(panel, expected).waitFor();
+    await panel.screenshot({ path: shots + '/stuck-ladder-' + name + '.png' });
+    await button(panel, 'Close').click();
+  }
+  await ladderShot('friction', 'Make dwell slower', async () => {
+    await stuck.evaluate(() => {
+      const stamp = Date.now();
+      for (let index = 0; index < 4; index += 1) {
+        dispatchEvent(new CustomEvent('stillvoice:stuck-event', { detail: { type: 'dwell-cancel', t: stamp - 20_000 + index * 1000, app: 'write' } }));
+      }
+    });
+  });
+  await ladderShot('bounce', 'Pick just one thing', async () => {
+    await stuck.evaluate(() => {
+      const stamp = Date.now();
+      for (let index = 0; index < 6; index += 1) {
+        dispatchEvent(new CustomEvent('stillvoice:stuck-event', { detail: { type: 'switch', t: stamp - 20_000 + index * 1000, app: 'study' } }));
+      }
+    });
+  });
+  await ladderShot('reader', 'Read this page aloud', async () => {
+    await launchApp(stuck, 'Reader');
+    await stuck.evaluate(() => {
+      dispatchEvent(new CustomEvent('stillvoice:stuck-event', { detail: { type: 'reader', t: Date.now() - 400_000, app: 'reader', ref: '2' } }));
+    });
+  });
+  assert.deepEqual(errors, []);
+  await stuck.context().close();
+  console.log('PASS stuck consent, glow, ladder, undo, and not now');
 } finally {
   await browser.close();
 }

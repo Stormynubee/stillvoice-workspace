@@ -4,7 +4,7 @@ import {
   FileText, Flower2, Maximize, Mic, Minus, MonitorSmartphone,
   Compass, Image, LockKeyhole, Monitor, RotateCcw, Search, Settings2, Square, Timer, X,
 } from 'lucide-react';
-import { apps, createInitialState, draftOf, editDocument, focusAction, newDraft, normalizeState, nowDate, remainingMs, timeLabel } from './core/workspace.mjs';
+import { apps, createInitialState, draftOf, editDocument, focusAction, makeStudyTask, newDraft, normalizeState, nowDate, remainingMs, timeLabel } from './core/workspace.mjs';
 import { bootProfile } from './core/boot-profile.mjs';
 import { commandKey } from './core/studio.mjs';
 import { campusOf, campusNotices, dueAlarms } from './core/campus.mjs';
@@ -39,6 +39,12 @@ import { Connect, usePairing } from './connect/index.jsx';
 import { StudyBridgeControls } from './connect/StudyBridge.jsx';
 import { useStudyBridge } from './connect/useStudyBridge.jsx';
 import CompanionDock, { CompanionSettings } from './companion/Companion.jsx';
+import StuckHelp from './companion/stuck/StuckHelp.jsx';
+import { companionCall } from './companion/client.js';
+import { emitStuck } from './companion/stuck/events.mjs';
+import { tenMinuteFocus } from './companion/stuck/detector.mjs';
+import { starterPhrases } from './core/accessible-typing.mjs';
+import { DEFAULT_DWELL_MS, DWELL_TIMES } from './camera/controls.mjs';
 import { AppIcon, PaperMark, paperPins } from './PaperIcons.jsx';
 import WorkspaceHome from './WorkspaceHome.jsx';
 import './campus.css';
@@ -249,6 +255,10 @@ export default function App({ mood }) {
     return () => removeEventListener('keydown', keydown, true);
   }, [power]);
   useEffect(() => {
+    if (media.trackingSignal === 'slow') emitStuck('slow', appRef.current || 'workspace', 'start');
+    else if (media.trackingSignal) emitStuck('slow', appRef.current || 'workspace', 'end');
+  }, [media.trackingSignal]);
+  useEffect(() => {
     if (power !== 'restart' && power !== 'refresh') return;
     const reduce = appearance.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const transition = setTimeout(() => location.reload(), reduce ? 170 : 660);
@@ -259,7 +269,15 @@ export default function App({ mood }) {
     document.getElementById(settingsTarget)?.scrollIntoView({ block: 'start' });
     setSettingsTarget(null);
   }, [app, settingsTarget]);
-  const edit = action => update(previous => editDocument(previous, action));
+  const edit = action => {
+    const result = update(previous => editDocument(previous, action));
+    if (appRef.current === 'write') {
+      const kind = action?.type === 'undo' ? 'undo' : action?.type === 'backspace' ? 'delete'
+        : ['insert', 'space', 'replace', 'replace-range'].includes(action?.type) ? 'insert' : null;
+      if (kind) emitStuck(kind, 'write');
+    }
+    return result;
+  };
   function settings(key, value) {
     setAppearanceOverrides(previous => {
       if (!Object.hasOwn(previous, key)) return previous;
@@ -421,6 +439,11 @@ export default function App({ mood }) {
     const stop = desktop?.onStartShortcut?.(startShortcut);
     function keys(event) {
       if (power !== 'awake') return;
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'h') {
+        event.preventDefault();
+        dispatchEvent(new Event('stillvoice:stuck-self'));
+        return;
+      }
       if (event.key === 'Escape' && media.air && !focusLocked) {
         media.setAir(false);
         return;
@@ -445,6 +468,7 @@ export default function App({ mood }) {
   }, [app, power, focusLocked, media.air, media.setAir]);
   function openApp(id, recordHistory = true) {
     if (id && !apps.some(item => item.id === id)) return;
+    const previousApp = appRef.current;
     if (recordHistory && id !== appRef.current) {
       const history = appHistory.current;
       history.push(appRef.current);
@@ -467,6 +491,7 @@ export default function App({ mood }) {
     }
     setPopup(null);
     if (id && id !== 'stillvoice') update(previous => previous.resumeApp === id ? previous : { ...previous, resumeApp: id });
+    if (id && id !== previousApp) emitStuck(id === 'stillvoice' ? 'reset' : 'switch', id);
   }
   function closeRunning(id = appRef.current) {
     if (!id) return;
@@ -632,6 +657,63 @@ export default function App({ mood }) {
       }, next.journalSubjectId).catch(() => {});
     }
   }
+  function handleStuck(id, extra = {}) {
+    if (id === 'starter') {
+      edit({ type: 'insert', text: (starterPhrases[locale.id] || starterPhrases.en)[0] + ' ' });
+      return { notice: 'A starter sentence was added.', undo: () => edit({ type: 'undo' }) };
+    }
+    if (id === 'smaller') {
+      edit({ type: 'insert', text: 'Next, write one sentence. Then name the question. Then stop. ' });
+      return { notice: 'Three small steps were added.', undo: () => edit({ type: 'undo' }) };
+    }
+    if (id === 'read' || id === 'aloud') {
+      readDraft();
+      return { notice: 'Reading aloud.' };
+    }
+    if (id === 'groups' || id === 'scan') {
+      const previous = stateRef.current.settings.typingLayout;
+      settings('typingLayout', id === 'scan' ? 'scan' : 'grouped');
+      return { notice: id === 'scan' ? 'Switch scan is on.' : 'Large groups keyboard is on.', undo: () => settings('typingLayout', previous) };
+    }
+    if (id === 'dwell') {
+      const previous = stateRef.current.settings.motionDwell;
+      const current = DWELL_TIMES.includes(previous?.workspace) ? previous.workspace : DEFAULT_DWELL_MS;
+      const next = DWELL_TIMES.find(value => value >= current + 200) || current;
+      settings('motionDwell', { ...(previous || {}), workspace: next });
+      return { notice: 'Dwell is now ' + next + ' ms.', undo: () => settings('motionDwell', previous || { workspace: DEFAULT_DWELL_MS }) };
+    }
+    if (id === 'recenter') {
+      media.calibrate?.();
+      return { notice: 'The pointer recenter ran.' };
+    }
+    if (id === 'focus10') {
+      if (!tenMinuteFocus(stateRef.current.focus).start) return { notice: 'The focus timer is already running.' };
+      act('configure', { focus: 10 });
+      act('start');
+      openApp('focus');
+      emitStuck('focus', 'focus');
+      return { notice: 'A 10-minute focus started.' };
+    }
+    if (id === 'pause') {
+      takeBreak();
+      return { notice: 'A 2-minute pause is open.' };
+    }
+    if (id === 'task') {
+      const task = stateRef.current.tasks.find(item => item.id === extra.id);
+      if (task) openWriteTask(task);
+      return { notice: 'That task is open.' };
+    }
+    if (id === 'note') {
+      const title = String(extra.text || 'A question to come back to').slice(0, 80);
+      update(previous => ({ ...previous, tasks: [...previous.tasks, makeStudyTask({ title, course: 'Study' })] }));
+      return { notice: 'Saved as a study note.', undo: () => update(previous => ({ ...previous, tasks: previous.tasks.slice(0, -1) })) };
+    }
+    if (id === 'ask') {
+      void companionCall('brainAsk', { message: extra.message, appName: 'Companion' });
+      return { notice: 'Sent only what was shown.' };
+    }
+    return { notice: 'Done.' };
+  }
   function startFocus(taskId) {
     if (taskId) act('task', { taskId });
     if (stateRef.current.focus.status === 'idle') act('start');
@@ -709,6 +791,9 @@ export default function App({ mood }) {
         return pause ? 'Focus timer paused.' : 'Focus timer resumed.';
       }
       case 'take-break': takeBreak(); return 'Your place is saved. Choose a StillVoice break.';
+      case 'stuck':
+        dispatchEvent(new Event('stillvoice:stuck-self'));
+        return 'A hand is here if you want it.';
       case 'resume-workspace': resume(); return 'Workspace restored.';
       case 'resume-subject': {
         const subject = journal.data && journalSubjectNamed(journal.data, action.subject);
@@ -1162,6 +1247,9 @@ export default function App({ mood }) {
           onClick={study.dismissMessage}>Dismiss Study Bridge message</button>}
       </aside>}
     </main>
+    <StuckHelp app={app} focus={state.focus} tasks={state.tasks} focusLocked={focusLocked}
+      affectOpen={app === 'affect'} checkInOpen={privateCheckIn.open} roomQuiet={Boolean(appearance.quiet || preferences.dnd)}
+      onAction={handleStuck}/>
     <CompanionDock language={preferences.language} app={app} focus={state.focus} tasks={state.tasks}
       focusLocked={focusLocked} affectOpen={app === 'affect'} checkInOpen={privateCheckIn.open}
       roomQuiet={Boolean(appearance.quiet || preferences.dnd)} onOpenSettings={() => openApp('settings')}/>

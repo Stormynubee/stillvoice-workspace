@@ -74,3 +74,15 @@
   .companion-figure, .companion-figure * { animation: none !important; }
 }
 .desktop.reduce-motion .companion-figure, .desktop.reduce-motion .companion-figure * { animation: none !important; }
+.stuck-glow { position: fixed; right: 96px; bottom: 86px; z-index: 15; width: 18px; height: 18px; border: 0; border-radius: 50%; background: #d7c4a3; box-shadow: 0 0 0 3px rgba(215, 196, 163, .8); }
+.stuck-ladder, .stuck-consent { position: fixed; right: 24px; bottom: 108px; z-index: 17; width: min(360px, calc(100vw - 32px)); padding: 16px; border-radius: 16px; background: #f6f1e8; color: #2c2824; box-shadow: 0 8px 24px rgba(44, 40, 36, .16); }
+.stuck-ladder .actions, .stuck-consent .button { margin-top: 8px; }
+.stuck-preview { white-space: pre-wrap; font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .stuck-glow { animation: stuck-glow 2.8s ease-in-out infinite; }
+}
+@keyframes stuck-glow { 50% { box-shadow: 0 0 16px 6px rgba(215, 196, 163, .85); } }
+@media (prefers-reduced-motion: reduce) {
+  .stuck-glow { animation: none; }
+}
+.desktop.reduce-motion .stuck-glow { animation: none; }

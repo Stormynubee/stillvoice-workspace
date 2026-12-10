@@ -104,6 +104,46 @@ These are the patterns the desktop already cites. The companion only joins contr
 - Opened https://telemanas.mohfw.gov.in/home. The page shows 14416 and 1-800 891 4416.
 - The education ministry student-support table lists 112 as the emergency number: https://ntf.education.gov.in/student-support-resources/
 
+## Phase 3 sources, opened in this session
+
+### Help seeking and help avoidance
+
+- Citation: Aleven, V., McLaren, B., Roll, I., and Koedinger, K. “Toward Meta-cognitive Tutoring: A Model of Help Seeking with a Cognitive Tutor.” International Journal of Artificial Intelligence in Education, 2006. https://doi.org/10.3233/irg-2006-16(2)02
+- Opened: the publisher page for that DOI. In the study they report, about 19% of meta-cognitive errors were help avoidance: the student did not ask even when a hint would have helped, and those attempts were less often correct.
+- Also opened: Aleven, Roll, McLaren, and Koedinger, “Help Helps, But Only So Much.” https://link.springer.com/article/10.1007/s40593-015-0089-1 The later review says a tutor that commented on help seeking changed how students used hints, and did not by itself raise learning scores.
+- Use here: the glow is easy to ignore. “I’m stuck” is always available. Nothing nags after “Not now,” and the threshold doubles for that signal.
+
+### Wheel-spinning
+
+- Citation: Beck, J. E., and Gong, Y. “Wheel-Spinning: Students Who Fail to Master a Skill.” 2013. https://doi.org/10.1007/978-3-642-39112-5_44
+- Opened: the ResearchGate record of that paper. It describes students who keep practicing a skill and still do not master it.
+- Also opened: Kai, Almeda, Baker, Heffernan, and Heffernan, “Decision Tree Modeling of Wheel-Spinning and Productive Persistence in Skill Builders.” https://jedm.educationaldatamining.org/index.php/JEDM/article/view/210 The open abstract separates persistence that leads to mastery from persistence that does not, using hint use and time between problems.
+- Use here: delete-churn, page loops, and opening the same task again are behavior counts. They offer a smaller next step. They do not decide that the student has failed.
+
+### Confusion and frustration from logs
+
+- Citation: Baker, R. S. J. d., and others. “Towards Sensor-Free Affect Detection in Cognitive Tutor Algebra.” International Educational Data Mining Society, 2012. https://files.eric.ed.gov/fulltext/ED537205.pdf
+- Opened: that PDF. Detectors used only tutor log features in a 20-second window. Confusion and frustration were better than chance and still modest (frustration Kappa 0.23 in the opened results). Engaged concentration was the most common code.
+- Use here: the helper does not name an emotion. A pattern such as cancelled selections can offer a slower dwell. The sentence under “Why did you show up?” describes the pattern, not a feeling.
+
+### The cost of interrupting
+
+- Citation: Mark, G., Gudith, D., and Klocke, U. “The Cost of Interrupted Work: More Speed and Stress.” CHI 2008. https://doi.org/10.1145/1357054.1357072
+- Opened: the author PDF https://ics.uci.edu/~gmark/chi08-mark.pdf The lab study found no quality drop, and people worked faster after an interruption while reporting more stress, frustration, and time pressure.
+- Use here: level 1 is a still glow with no sound. It does not take the keyboard. At most one unprompted glow per 20 minutes on Gentle, and never in the last two minutes of a focus countdown.
+
+### Dwell errors and fatigue
+
+- Citation: “Functional Performance Using Eye Control and Single Switch Scanning by People With ALS.” Opened https://www.ohsu.edu/sites/default/files/2018-11/Functional%20Performance%20Using%20Eye%20Control.pdf Eye control was faster. Switch scanning left fewer uncorrected errors. People without ALS rated both methods more fatiguing than the ALS group did.
+- Also opened: https://pmc.ncbi.nlm.nih.gov/articles/PMC9576815/ A combined eye-tracking and switch method was slower (1.54 vs 2.34 words per minute) and had a lower error rate (7.1% vs 26.9%) than eye tracking alone.
+- Also opened: the late-stage ALS access note https://www.ohsu.edu/sites/default/files/2021-04/Decision-Making-for-Access-to-AAC-Technologies-in-Late-Stage-ALS_0.pdf A quoted user calls dwell clicking stressful and exhausting, and says blink selection can become tiring.
+- Use here: repeated cancelled selections, or tracking that stays slow, can offer a longer dwell, a recenter, switch scan, or blink confirm after calibration. The dwell change shows the new time and can be undone.
+
+### Task initiation, from phase 1
+
+- The body-doubling sources already opened in phase 1 (the VR brick study and the in-dorm robot) are about starting and staying with a task while someone is nearby. They are not evidence that a glow detects being stuck.
+- Use here: “Pick just one thing” and “Start a 10-minute focus” are offers. A running timer is left alone.
+
 ## What this does not prove
 
 - It does not prove that a lakeshore moth, otter, heron, or frog helps anyone study, focus, or feel better.
@@ -117,3 +157,7 @@ These are the patterns the desktop already cites. The companion only joins contr
 - No source here was a clinical trial of StillVoice. Affect Check and Private check-in stay separate opt-in reflections. The companion hides while those are in use and does not read them.
 - The APA advisory and the Common Sense Media companion assessment describe risks of social chatbots built to feel like a friend. They do not measure this desktop, and they do not prove that an off-by-default panel with a human question bank is safe for every student.
 - The DPDP Act is a law about purpose and consent. Quoting it is not a certificate that this app complies.
+- The stuck helper guesses from behavior counts. It does not know whether a student feels stuck, confused, or frustrated. Baker’s log detectors were uneven, and a pause can be thinking. False alarms are expected. “Not now” and “Stop noticing this today” are the way to say the guess was wrong.
+- Aleven’s help-avoidance findings come from a math tutor with hints, not from a writing or reading desktop. Beck and Gong’s wheel-spinning is about failing to master a tutor skill. Neither result proves that a 90-second pause in Write is unproductive.
+- Mark, Gudith, and Klocke measured office email in a lab. A quiet glow is still an interruption. The rate limits are a design choice, not a measured safe dose.
+- The dwell papers are about typing with eye gaze or a switch, mostly with small groups. They do not prove that adding 200 milliseconds, or the next step in the existing dwell list, is the right change for any one student.

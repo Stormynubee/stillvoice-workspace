@@ -114,6 +114,7 @@ export function useCamera(viewContext, savedDwell, savedSourceId = '', onSourceI
   const centerRef = useRef(null)
   const smoothedRef = useRef(null)
   const dwell = useRef(null)
+  const dwellSeen = useRef(0)
   const inputEnabledRef = useRef(false)
   const motionPausedRef = useRef(false)
   const airRef = useRef(false)
@@ -500,6 +501,10 @@ export function useCamera(viewContext, savedDwell, savedSourceId = '', onSourceI
         cursor.hidden = false
       }
       const target = dwellTarget?.element
+      if (!dwellPaused && selection && dwellSeen.current > 0.3 && selection.progress === 0 && !selection.activate) {
+        dispatchEvent(new CustomEvent('stillvoice:stuck-event', { detail: { type: 'dwell-cancel', t: now, app: 'camera' } }))
+      }
+      dwellSeen.current = selection?.progress || 0
       if (!dwellPaused && selection.activate && target?.isConnected && !target.matches(':disabled, [aria-disabled="true"]')
         && isCurrent() && document.hasFocus()) target.click()
     }

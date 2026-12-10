@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, FilePlus2 } from 'lucide-react'
 import { setTool, useLocalRecords } from './tool-shared.js'
 import { importReaderFiles, readerFileAccept, readerSource } from './reader-files.js'
 import ReaderSpeech from './ReaderSpeech.jsx'
+import { emitStuck } from '../companion/stuck/events.mjs'
 import ReadingPassage from './ReadingPassage.jsx'
 
 function PdfPage({ pdf, number, speech, citation, savePassage }) {
@@ -75,9 +76,12 @@ function PdfReader({ blob, speech, savedPage, changePage, citation, savePassage 
       loadingTask?.destroy().catch(() => {})
     }
   }, [blob])
+  const pageNumber = pdf && Number.isSafeInteger(savedPage) ? Math.max(1, Math.min(savedPage, pdf.numPages)) : 1
+  useEffect(() => {
+    if (pdf) emitStuck('reader', 'reader', String(pageNumber))
+  }, [pdf, pageNumber])
   if (error) return <p role="status" className="tool-status">{error}</p>
   if (!pdf) return <p role="status" className="tool-status">Opening PDF…</p>
-  const pageNumber = Number.isSafeInteger(savedPage) ? Math.max(1, Math.min(savedPage, pdf.numPages)) : 1
   return <>
     <div className="tool-toolbar tool-pager">
       <button type="button" data-voice-nav={'reader-previous:' + pageNumber} data-reader-page="previous"

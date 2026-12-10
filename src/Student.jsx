@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, Clock3, Headphones, Mic, Plus, Square, Volume2 } from 'lucide-react';
 import { makeStudyTask, nowDate, remainingMs, timeLabel } from './core/workspace.mjs';
+import { emitStuck } from './companion/stuck/events.mjs';
 import { meditation, quietPoem } from './media.js';
 import CitationLink from './tools/CitationLink.jsx';
 import { AppIcon } from './PaperIcons.jsx';
@@ -42,10 +43,10 @@ export function Study({ state, update, onWriteTask, onFocus }) {
     {tasks.length === 0 && <p className="soft">No assignments in this view. Add one to start.</p>}
     <div className="task-list">{tasks.map(task => <div key={task.id} className="task">
       <div className="task-row"><label className="task-label">
-        <input type="checkbox" data-gesture checked={task.completed} onChange={() => changeTask(task.id, item => ({ ...item, completed: !item.completed }))}/>
+        <input type="checkbox" data-gesture checked={task.completed} onChange={() => { emitStuck('task-progress', 'study', task.id); changeTask(task.id, item => ({ ...item, completed: !item.completed })); }}/>
         <span><strong>{task.title}</strong><small>{[task.course, task.date === nowDate() ? 'Today' : task.date].filter(Boolean).join(' · ')}</small></span>
       </label><button type="button" data-voice-nav={'study-draft:' + task.id} className="button icon-button" data-gesture
-        aria-label={'Open draft for ' + task.title} title="Open draft" onClick={() => onWriteTask(task)}><ChevronRight size={19}/></button></div>
+        aria-label={'Open draft for ' + task.title} title="Open draft" onClick={() => { emitStuck('task', 'study', task.id); onWriteTask(task); }}><ChevronRight size={19}/></button></div>
       {task.checklist?.length > 0 && <div className="task-checks">{task.checklist.map((item, index) => <label key={index}>
         <input type="checkbox" data-gesture checked={typeof item === 'object' && item.done} onChange={() => changeTask(task.id, current => ({ ...current, checklist: current.checklist.map((entry, itemIndex) => itemIndex === index ? (typeof entry === 'string' ? { text: entry, done: true } : { ...entry, done: !entry.done }) : entry) }))}/>
         {typeof item === 'string' ? item : item.text}

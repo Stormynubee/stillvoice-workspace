@@ -73,7 +73,10 @@ export default function Terminal({ onReturn, onMicrophone, microphoneLease, micr
       return
     }
     setReview(null)
-    if (await terminal.write(prepared.data)) {
+    dispatchEvent(new CustomEvent('stillvoice:terminal-busy', { detail: true }));
+    const sent = await terminal.write(prepared.data);
+    dispatchEvent(new CustomEvent('stillvoice:terminal-busy', { detail: false }));
+    if (sent) {
       setDraftStatus('Command sent to ' + terminal.session.shell + '.')
       terminal.focus()
     }
