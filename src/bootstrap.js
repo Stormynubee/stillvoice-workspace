@@ -13,7 +13,7 @@ const retry = document.getElementById('boot-retry');
 const motion = document.getElementById('skip-motion');
 const enter = document.getElementById('boot-continue');
 const skip = document.getElementById('boot-skip');
-const phone = location.pathname.replace(/\/$/, '') === '/phone';
+const phone = location.pathname.replace(/\/$/, '') === '/phone' || location.pathname.replace(/\/$/, '') === '/phone/companion';
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let storedSettings;
 try {

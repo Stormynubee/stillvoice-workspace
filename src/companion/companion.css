@@ -101,3 +101,5 @@
 @media (prefers-reduced-motion: reduce) {
   .calm-pacer { display: none; }
 }
+.phone-companion { padding: 24px; }
+.phone-companion .button { min-height: 48px; min-width: 48px; }

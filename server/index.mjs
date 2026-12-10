@@ -10,7 +10,8 @@ import { createPairingMiddleware } from './pairing.mjs';
 const DEFAULT_DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 const COMPANION_ROUTES = new Set([
-  '/phone', '/phone/', '/api/pair/phone/join', '/api/pair/phone/sync',
+  '/phone', '/phone/', '/phone/companion', '/phone/companion/', '/companion-sw.js', '/landscape.png',
+  '/api/pair/phone/join', '/api/pair/phone/sync',
   '/api/pair/phone/command', '/api/pair/phone/disconnect',
 ]);
 const MIME_TYPES = new Map([
@@ -71,7 +72,7 @@ async function serveStatic(request, response, root) {
       pathname.split('/').some((segment) => segment.startsWith('.'))) {
     return simpleResponse(response, 404, 'Not found');
   }
-  if (pathname === '/' || pathname === '/phone' || pathname === '/phone/') pathname = '/index.html';
+  if (pathname === '/' || pathname === '/phone' || pathname === '/phone/' || pathname === '/phone/companion' || pathname === '/phone/companion/') pathname = '/index.html';
   const filename = resolve(root, '.' + pathname);
   if (!filename.startsWith(root + sep)) return simpleResponse(response, 404, 'Not found');
   const item = await stat(filename).catch(() => null);

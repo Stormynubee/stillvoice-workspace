@@ -186,6 +186,8 @@ test('the cable endpoint accepts only Study Bridge and only on its bound compani
   assert.equal((await cable.request('/index.html')).status, 404);
   assert.equal((await cable.request('/overlay.html')).status, 404);
   assert.equal((await cable.request('/phone', { headers })).status, 200);
+  assert.equal((await cable.request('/phone/companion', { headers })).status, 200);
+  assert.equal((await cable.request('/admin', { headers })).status, 404);
   assert.equal((await cable.request('/api/pair/host/start', { method: 'POST', headers })).status, 404);
   assert.equal((await cable.request('/api/pair/phone/other', { method: 'POST', headers })).status, 404);
   const phone = await cable.post('phone/join', { code: created.code }, undefined, headers);

@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { MAX_STUDY_INSTRUCTION, studyAction, studyId, studyRequest } from '../server/study-wire.mjs';
 import { discordVoiceAttachment, downloadDiscordVoice } from './study-discord-voice.mjs';
 import { studyReceiptMessages, typedStudyRequest } from './study-message.mjs';
+import { COMPANION_HELP, companionChatCommand } from '../src/companion/chat/commands.mjs';
 
 const DISCORD_EPOCH = 1420070400000n;
 const FRESH_MS = 60_000;
@@ -249,7 +250,7 @@ export function createStudyDiscord({
       context = { execution: 'voice', transcript };
       request = typedStudyRequest(spokenStudyText(transcript));
     } else if (/^!help$/i.test(text)) {
-      await send(run, generation, channel, HELP);
+      await send(run, generation, channel, HELP + '\n' + COMPANION_HELP);
       return;
     } else if (/^!mode$/i.test(text)) {
       await send(run, generation, channel, run.mode === 'instant'
@@ -265,6 +266,12 @@ export function createStudyDiscord({
       request = typedStudyRequest(instruction);
       context = { execution: 'review' };
     } else if (text.startsWith('!')) {
+      const companion = companionChatCommand(text, { prefix: '!', at: now(), recent: run.companionRecent || [] });
+      if (companion?.handled) {
+        run.companionRecent = companion.recent;
+        await send(run, generation, channel, companion.text);
+        return;
+      }
       const command = /^!(edit|confirm|cancel|undo)(?:\s+([\s\S]+))?$/i.exec(text);
       const type = command?.[1].toLowerCase();
       const binding = type === 'undo' ? run.undo : run.preview;

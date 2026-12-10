@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { MAX_STUDY_INSTRUCTION, studyAction, studyId } from '../server/study-wire.mjs';
 import { typedStudyRequest as typedRequest, studyReceiptMessages as receiptMessages } from './study-message.mjs';
 import { STUDY_VOICE_MAX_BYTES, STUDY_VOICE_MAX_SECONDS } from './study-voice.mjs';
+import { companionChatCommand } from '../src/companion/chat/commands.mjs';
 
 const API = 'https://api.telegram.org';
 const POLL_SECONDS = 25;
@@ -293,6 +294,12 @@ export function createStudyTelegram({
 
   async function routeText(run, grant, message, text) {
     if (text.startsWith('/')) {
+      const companion = companionChatCommand(text, { prefix: '/', at: now(), recent: grant.companionRecent || [] });
+      if (companion?.handled) {
+        grant.companionRecent = companion.recent;
+        await sendOwner(run, grant, companion.text);
+        return;
+      }
       const command = parseCommand(text);
       if (!command || !['edit', 'confirm', 'cancel', 'undo'].includes(command.name)) {
         await sendOwner(run, grant, HELP);
