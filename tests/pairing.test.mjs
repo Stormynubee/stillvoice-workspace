@@ -188,6 +188,8 @@ test('the cable endpoint accepts only Study Bridge and only on its bound compani
   assert.equal((await cable.request('/phone', { headers })).status, 200);
   assert.equal((await cable.request('/phone/companion', { headers })).status, 200);
   assert.equal((await cable.request('/admin', { headers })).status, 404);
+  assert.equal((await cable.request('/settings', { headers })).status, 404);
+  assert.equal((await cable.request('/phone/companion/state', { headers })).status, 401);
   assert.equal((await cable.request('/api/pair/host/start', { method: 'POST', headers })).status, 404);
   assert.equal((await cable.request('/api/pair/phone/other', { method: 'POST', headers })).status, 404);
   const phone = await cable.post('phone/join', { code: created.code }, undefined, headers);
@@ -195,6 +197,13 @@ test('the cable endpoint accepts only Study Bridge and only on its bound compani
   const credential = phone.body.phoneToken;
   const pending = (await host.post('host/sync', { snapshot }, created.hostToken)).body.pending;
   await host.post('host/approve', { requestId: pending.id }, created.hostToken);
+  await host.post('host/sync', { snapshot, companion: { name: 'Glow', memories: ['secret'], tasks: [{ title: 'Exam' }] } }, created.hostToken);
+  const state = await cable.request('/phone/companion/state', { headers: { ...headers, authorization: 'Bearer ' + credential } });
+  assert.equal(state.status, 200);
+  const view = await state.json();
+  assert.equal(view.name, 'Glow');
+  assert.equal(JSON.stringify(view).includes('secret'), false);
+  assert.equal(JSON.stringify(view).includes('Exam'), false);
   assert.equal((await host.post('phone/sync', {}, credential)).status, 403);
   assert.equal((await cable.post('phone/sync', {}, credential, headers)).body.snapshot, null);
   assert.equal((await cable.post('phone/command', { id: 'outside', action: 'focus' }, credential, headers)).status, 403);

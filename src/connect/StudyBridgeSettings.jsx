@@ -16,6 +16,7 @@ const discordActionFeedback = {
   invite: ['', 'Could not create an invitation. Check that the Discord bot is connected and no account is approved.'],
   approve: ['Discord account approved.', 'Could not approve this Discord request. It may have expired; check the status before trying again.'],
   mode: ['', 'Could not change Discord mode. Check that the bot is connected and an account is approved.'],
+  messaging: ['', 'Could not change companion chat.'],
 };
 
 function DiscordExpiry({ value }) {
@@ -128,6 +129,10 @@ function DiscordSettings({ desktop, status, onStatus, decoderBusy, onChooseDecod
         </select>
       </label>
       <p><strong>Review</strong> previews notes, tasks, and timer changes before applying them. <strong>Instant</strong> applies supported text commands, including keyboard dictation, right away. Native voice messages and <code>Ask:</code> requests still require review. The choice lasts for this Discord session; changing it clears the current Discord preview and undo control.</p>
+      <label className="setting-row">Let my companion chat over Discord/Telegram (messages are not end-to-end encrypted)
+        <input type="checkbox" checked={discord.messaging === true} disabled={busy}
+          onChange={event => void configure('messaging', event.target.checked)}/>
+      </label>
     </>}
     <p>Try <code>Open Study</code> as a normal DM, or send <code>!help</code> to see commands. Send <code>!review &lt;request&gt;</code> to request a preview in either mode. Use Discord’s <strong>Reply</strong> on the bot’s current preview with <code>!edit changed request</code>, <code>!confirm</code>, or <code>!cancel</code>. Reply to the matching receipt with <code>!undo</code>. These are chat messages, not Discord slash commands.</p>
     <p>Record native voice with Discord’s own voice-message button. StillVoice transcribes short English commands on this PC; check the transcript in the preview.

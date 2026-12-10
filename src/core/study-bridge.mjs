@@ -106,7 +106,7 @@ function applyFocus(state, action, at) {
   return next === focus || next.status !== (action.operation === 'pause' ? 'paused' : 'running') ? null : { ...state, focus: next };
 }
 
-export function createStudyBridge({ state, save, open, onChange = () => {}, propose, now = Date.now, id = () => crypto.randomUUID() }) {
+export function createStudyBridge({ state, save, open, onChange = () => {}, onLowStim = () => {}, propose, now = Date.now, id = () => crypto.randomUUID() }) {
   let pending = null;
   let receipt = null;
   let generation = 0;
@@ -182,6 +182,13 @@ export function createStudyBridge({ state, save, open, onChange = () => {}, prop
     if (!request) return error('invalid_command', 'That is not a valid Study Bridge request.');
     if (request.type === 'undo') {
       if (!matches(receipt, source, request.id)) return error('expired', 'There is no matching capture to undo.');
+      if (typeof receipt.undo?.lowStim === 'boolean') {
+        const on = receipt.undo.lowStim;
+        onLowStim(on);
+        receipt = null;
+        emit();
+        return success(on ? 'Low-stim is on.' : 'Low-stim is off.');
+      }
       const restored = undoCapture(state(), receipt.undo);
       if (!restored) return error('changed', 'The saved note or task has changed. Nothing was undone.');
       try { save(restored); } catch { return error('save_failed', 'Undo could not be saved. Try again on the PC.'); }
@@ -241,6 +248,12 @@ export function createStudyBridge({ state, save, open, onChange = () => {}, prop
     }
     if (!parsed?.action) return error('unknown_request', 'Try “Open Study”, “Start a 10-minute focus timer”, or “Save a Science note: …”.');
     let { action, note } = parsed;
+    if (action.kind === 'low-stim') {
+      onLowStim(action.on === true);
+      receipt = { id: id(), source, undo: { lowStim: action.on !== true } };
+      emit();
+      return success(action.on ? 'Low-stim is on.' : 'Low-stim is off.', { undoId: receipt.id });
+    }
     if (action.kind === 'open' && !cloud && !forceReview) {
       if (request.type === 'replace') return error('invalid_command', 'Cancel the preview before navigating.');
       open(action.view);

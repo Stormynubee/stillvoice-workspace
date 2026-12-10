@@ -337,6 +337,11 @@ try {
   await button(discord, 'Approve Discord account').click();
   await status('Approved account: study_acceptance.').waitFor();
   await assertMode('review');
+  const beforePet = await readRequests();
+  const help = await dm('!help', /Companion:/);
+  assert.match(help.response.content, /Open Study/);
+  await dm('!pet', /beside your study/);
+  assert.deepEqual(await readRequests(), beforePet, '!pet does not dispatch a study action');
   assert.deepEqual(errors, [], 'No renderer errors should occur during the acceptance flow');
   console.log('PASS Focus Lock and revocation clear pending previews, deny DMs, and re-pairing resets to Review');
 } finally {

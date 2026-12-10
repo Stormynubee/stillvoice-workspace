@@ -2,7 +2,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { MAX_STUDY_INSTRUCTION, studyAction, studyId, studyRequest } from '../server/study-wire.mjs';
 import { discordVoiceAttachment, downloadDiscordVoice } from './study-discord-voice.mjs';
 import { studyReceiptMessages, typedStudyRequest } from './study-message.mjs';
-import { COMPANION_HELP, companionChatCommand } from '../src/companion/chat/commands.mjs';
+import { COMPANION_HELP, COMPANION_PNG_BASE64, companionAiReply, companionChatCommand, messagingPayload, nudgeAllowed, scriptedReply, voiceAddressed } from '../src/companion/chat/commands.mjs';
+import { safetyMatch } from '../src/companion/safety/check.mjs';
 
 const DISCORD_EPOCH = 1420070400000n;
 const FRESH_MS = 60_000;
@@ -135,8 +136,9 @@ function spokenStudyText(transcript) {
 
 export function createStudyDiscord({
   createClient = makeClient, dispatch, available, onDisconnect = () => {}, redact = () => [], now = Date.now,
-  fetchImpl, transcribe, voiceAvailable = () => typeof transcribe === 'function',
+  fetchImpl, transcribe, voiceAvailable = () => typeof transcribe === 'function', companionAsk: initialAsk,
 }) {
+  let companionAsk = initialAsk;
   let active;
   const current = run => active === run;
   const ready = (run, generation) => current(run) && run.state === 'ready' && run.generation === generation && available();
@@ -155,12 +157,37 @@ export function createStudyDiscord({
       if (run[key]?.expiresAt <= time) run[key] = null;
     }
   }
-  async function send(run, generation, channel, content) {
+  async function send(run, generation, channel, content, extra) {
     if (!ready(run, generation)) return null;
-    const sent = await boundedDiscordCall(() => channel.send({
-      content, allowedMentions: { parse: [], repliedUser: false }, flags: SUPPRESS_EMBEDS,
-    }));
+    const sent = await boundedDiscordCall(async () => {
+      try {
+        return await channel.send({
+          content, ...extra, allowedMentions: { parse: [], repliedUser: false }, flags: SUPPRESS_EMBEDS,
+        });
+      } catch (error) {
+        if (error?.status === 429 || Number(error?.retryAfter) > 0) {
+          const wait = Number(error.retryAfter);
+          run.companionPauseUntil = now() + (Number.isFinite(wait) && wait > 0 ? wait * 1000 : 60_000);
+        }
+        throw error;
+      }
+    });
     return ready(run, generation) && id(sent?.id) ? sent.id : null;
+  }
+  async function answerPet(run, message) {
+    if (!run.messagingAi) return scriptedReply(message);
+    if (safetyMatch(message)) return 'You deserve support from a person right now. Tele-MANAS 14416. Emergency 112.';
+    const turns = (run.companionTurns || []).slice(-4);
+    const payload = messagingPayload({ message, turns, profile: run.companionProfile || {}, memories: [] });
+    run.lastMessaging = payload;
+    let modelText = '';
+    try {
+      const answered = typeof companionAsk === 'function' ? await companionAsk(payload) : '';
+      modelText = typeof answered === 'string' ? answered : '';
+    } catch { modelText = ''; }
+    const reply = companionAiReply({ message, ai: true, modelText });
+    run.companionTurns = [...turns, { role: 'user', content: String(message).slice(0, 240) }, { role: 'assistant', content: reply.text }].slice(-4);
+    return `AI reply\n${reply.text}`;
   }
   async function showPreview(run, generation, channel, preview, text, transcript) {
     const formatted = formatPreview(preview, text, [run.token, ...redact()].filter(Boolean), transcript);
@@ -243,7 +270,15 @@ export function createStudyDiscord({
       }
       transcript = await hear(run, generation, event);
       if (!ready(run, generation) || now() - event.time > FRESH_MS) return;
-      if (!echoSafe(transcript, secrets) || transcript.length > MAX_STUDY_INSTRUCTION || /^(?:!|ask\s*:)/i.test(transcript)) {
+      if (!echoSafe(transcript, secrets) || transcript.length > MAX_STUDY_INSTRUCTION) {
+        await send(run, generation, channel, 'I couldn’t use that voice note. Try a short study command or use keyboard dictation.');
+        return;
+      }
+      if (voiceAddressed(transcript)) {
+        await send(run, generation, channel, `Transcript: ${escaped(transcript)}\n\n${scriptedReply(transcript)}`);
+        return;
+      }
+      if (/^(?:!|ask\s*:)/i.test(transcript)) {
         await send(run, generation, channel, 'I couldn’t use that voice note. Try a short study command or use keyboard dictation.');
         return;
       }
@@ -266,24 +301,34 @@ export function createStudyDiscord({
       request = typedStudyRequest(instruction);
       context = { execution: 'review' };
     } else if (text.startsWith('!')) {
-      const companion = companionChatCommand(text, { prefix: '!', at: now(), recent: run.companionRecent || [] });
-      if (companion?.handled) {
+      const companion = companionChatCommand(text, {
+        prefix: '!', at: now(), recent: run.companionRecent || [], pauseUntil: run.companionPauseUntil || 0,
+      });
+      if (companion?.handled && companion.op === 'low-stim') {
         run.companionRecent = companion.recent;
-        await send(run, generation, channel, companion.text);
+        request = { v: 1, type: 'propose', action: { kind: 'low-stim', on: true } };
+      } else if (companion?.handled) {
+        run.companionRecent = companion.recent;
+        if (companion.nudges === true || companion.nudges === false) run.nudges = companion.nudges && !companion.night;
+        const body = companion.kind === 'reply' ? await answerPet(run, companion.message) : companion.text;
+        const extra = companion.card ? { files: [{ attachment: Buffer.from(COMPANION_PNG_BASE64, 'base64'), name: 'companion.png' }] } : undefined;
+        await send(run, generation, channel, body, extra);
         return;
       }
-      const command = /^!(edit|confirm|cancel|undo)(?:\s+([\s\S]+))?$/i.exec(text);
-      const type = command?.[1].toLowerCase();
-      const binding = type === 'undo' ? run.undo : run.preview;
-      if (!command || !binding?.messageId || binding.messageId !== replyTo || (type === 'edit') !== Boolean(command[2])
-        || type === 'confirm' && !binding.confirmable) {
-        await send(run, generation, channel, 'Reply to the current Study Bridge preview or receipt with the command shown there.');
-        return;
-      }
-      request = type === 'edit' ? typedStudyRequest(command[2], binding.id) : { v: 1, type, id: binding.id };
-      if (type === 'edit') {
-        if (binding.voice) transcript = command[2];
-        context = binding.voice ? { execution: 'voice', transcript } : { execution: 'review' };
+      if (!request) {
+        const command = /^!(edit|confirm|cancel|undo)(?:\s+([\s\S]+))?$/i.exec(text);
+        const type = command?.[1].toLowerCase();
+        const binding = type === 'undo' ? run.undo : run.preview;
+        if (!command || !binding?.messageId || binding.messageId !== replyTo || (type === 'edit') !== Boolean(command[2])
+          || type === 'confirm' && !binding.confirmable) {
+          await send(run, generation, channel, 'Reply to the current Study Bridge preview or receipt with the command shown there.');
+          return;
+        }
+        request = type === 'edit' ? typedStudyRequest(command[2], binding.id) : { v: 1, type, id: binding.id };
+        if (type === 'edit') {
+          if (binding.voice) transcript = command[2];
+          context = binding.voice ? { execution: 'voice', transcript } : { execution: 'review' };
+        }
       }
     } else {
       request = typedStudyRequest(text);
@@ -430,6 +475,22 @@ export function createStudyDiscord({
       invalidate(active, true);
       active.owner = active.channel = null;
       active.mode = 'review';
+      active.nudges = false;
+      active.companionTurns = [];
+      active.companionRecent = [];
+    },
+    setMessaging(on) {
+      if (active) active.messagingAi = on === true;
+      return on === true;
+    },
+    setCompanionAsk(ask) { companionAsk = ask; },
+    noteFocusEnded({ dnd = false } = {}) {
+      const run = active;
+      if (!run?.owner || !run.channel || !ready(run, run.generation)) return false;
+      if (!nudgeAllowed({ enabled: run.nudges === true, sentToday: run.nudgeCount || 0, at: now(), dnd })) return false;
+      run.nudgeCount = (run.nudgeCount || 0) + 1;
+      void send(run, run.generation, run.channel, 'Focus ended. A calm breath is here if you want it.');
+      return true;
     },
     setMode(mode) {
       const run = active;
@@ -490,7 +551,7 @@ export function createStudyDiscord({
       if (run) expire(run);
       const owner = run?.owner ? { userId: run.owner.userId, username: run.owner.username } : null;
       const pending = run?.pending;
-      return { state: run?.state ?? 'stopped', mode: run?.mode ?? 'review', error: run?.error ?? null, bot: run?.bot ?? null, owner,
+      return { state: run?.state ?? 'stopped', mode: run?.mode ?? 'review', messaging: run?.messagingAi === true, error: run?.error ?? null, bot: run?.bot ?? null, owner,
         inviteExpiresAt: run?.invite?.expiresAt ?? null,
         pending: pending ? { id: pending.id, userId: pending.userId, username: pending.username, expiresAt: pending.expiresAt } : null };
     },

@@ -73,7 +73,7 @@ export function CompanionSettings({ language = 'en' }) {
 }
 
 export default function CompanionDock({
-  language = 'en', app, focus, tasks, focusLocked = false, affectOpen = false, checkInOpen = false, roomQuiet = false,
+  language = 'en', app, focus, tasks, focusLocked = false, affectOpen = false, checkInOpen = false, roomQuiet = false, dnd = false,
   onOpenSettings,
 }) {
   const say = label => companionCopy(language, label);
@@ -154,6 +154,7 @@ export default function CompanionDock({
       const minutes = (focus.durationMs || 0) / 60000;
       setBubble(movementOffer(minutes, false) ? 'A short movement is here if you want it.' : 'A calm breath is here if you want it.');
       void moment('focus-done', 'focus-done:' + focus.completed);
+      void globalThis.stillvoiceDesktop?.companionNudge?.({ dnd: dnd === true });
       void companionCall('brainQuestion', { moment: 'after-focus', language }).then(result => {
         if (result?.question) setQuestion(result.question);
       });

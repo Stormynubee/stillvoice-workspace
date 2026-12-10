@@ -1287,11 +1287,17 @@ export default function App({ mood }) {
       setCalmView(null);
     }
     function openPc() { setPcOpen(true); }
+    function fromBridge(event) {
+      if (event.detail === true) begin();
+      else leave();
+    }
+    addEventListener('stillvoice:bridge-low-stim', fromBridge);
     addEventListener('stillvoice:too-much', begin);
     addEventListener('stillvoice:pc-open', openPc);
     addEventListener('stillvoice:calm-open', openCalm);
     addEventListener('stillvoice:calm-leave', leave);
     return () => {
+      removeEventListener('stillvoice:bridge-low-stim', fromBridge);
       removeEventListener('stillvoice:too-much', begin);
       removeEventListener('stillvoice:pc-open', openPc);
       removeEventListener('stillvoice:calm-open', openCalm);
@@ -1350,7 +1356,7 @@ export default function App({ mood }) {
       onAction={handleStuck}/>
     <CompanionDock language={preferences.language} app={app} focus={state.focus} tasks={state.tasks}
       focusLocked={focusLocked} affectOpen={app === 'affect'} checkInOpen={privateCheckIn.open}
-      roomQuiet={Boolean(appearance.quiet || preferences.dnd || lowStim)} onOpenSettings={() => openApp('settings')}/>
+      roomQuiet={Boolean(appearance.quiet || preferences.dnd || lowStim)} dnd={preferences.dnd === true} onOpenSettings={() => openApp('settings')}/>
     {popup && <button className="close-layer" aria-label="Close menu" onClick={() => setPopup(null)}/>}
     {popup === 'start' && <StartMenu openApp={openApp} state={state} onDraft={openDraft} runPower={runPower} t={t}/>}
     {popup === 'notices' && <Notifications notices={notices} quiet={preferences.dnd} openApp={openApp} t={t} formatDate={formatDate}

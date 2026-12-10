@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { phoneCompanionView } from '../companion/chat/commands.mjs';
 import { commandMatchesDocument, pairRequest, pairingError } from './protocol.mjs';
 
 export function usePairing({ snapshot, onCommand, onDisconnect, studyView }) {
@@ -82,7 +83,12 @@ export function usePairing({ snapshot, onCommand, onDisconnect, studyView }) {
     }
     async function sync() {
       try {
-        const update = await pairRequest('host/sync', { snapshot: latest.current.snapshot, study: latest.current.studyView?.(source) }, token);
+        const profile = await globalThis.stillvoiceDesktop?.companion?.('status').catch(() => null);
+        const update = await pairRequest('host/sync', {
+          snapshot: latest.current.snapshot,
+          study: latest.current.studyView?.(source),
+          ...(profile ? { companion: phoneCompanionView(profile) } : {}),
+        }, token);
         if (!isCurrent()) return;
         setPending(update.pending);
         setConnected(update.connected);

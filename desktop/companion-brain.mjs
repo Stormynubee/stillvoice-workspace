@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildChatPayload, formAddendum, postCheck, redactSecrets, splitRemember } from '../src/companion/brain/payload.mjs';
+import { messagingPayload } from '../src/companion/chat/commands.mjs';
 import { pickQuestion } from '../src/companion/brain/pick-question.mjs';
 import { SAFETY_CARD, safetyMatch } from '../src/companion/safety/check.mjs';
 
@@ -122,6 +123,7 @@ export async function createCompanionBrain({
   let queue = Promise.resolve();
   let asked = false;
   let lastSeen = null;
+  let lastMessaging = null;
   let active = null;
   const secure = () => secureStorage(safeStorage, platform);
 
@@ -239,7 +241,7 @@ export async function createCompanionBrain({
     if (kind === 'brainRemoveKey') return removeKey(input?.provider || value.provider);
     if (kind === 'brainTest') return testConnection(input?.signal);
     if (kind === 'brainModels') return listModels();
-    if (kind === 'brainSeen') return { ok: true, payload: lastSeen };
+    if (kind === 'brainSeen') return { ok: true, payload: lastSeen, messaging: lastMessaging };
     if (kind === 'brainSkip') {
       const next = usage();
       await persist({ ...next, skippedDay: dayKey(now()) });
@@ -290,6 +292,30 @@ export async function createCompanionBrain({
     if (!picked) return { ok: true, question: null };
     asked = true;
     return { ok: true, question: picked };
+  }
+
+  async function askMessaging(payload) {
+    const message = typeof payload?.message === 'string' ? payload.message.slice(0, 800) : '';
+    if (safetyMatch(message)) return { ok: true, code: 'safety', card: SAFETY_CARD, saved: false };
+    const safe = messagingPayload({ ...payload, memories: [] });
+    lastMessaging = safe;
+    const heard = 'I heard you. That can be enough for now.';
+    const current = usage();
+    if (current.provider === 'off') return { ok: true, text: heard, tag: 'person' };
+    const system = `${readPrompt().trim()}\n\n${formAddendum(safe.companion?.form)}`;
+    const messages = [...safe.turns, { role: 'user', content: safe.message }];
+    const secrets = [providerKey(current.provider)].filter(Boolean);
+    const controller = new AbortController();
+    active = controller;
+    try {
+      const request = requestFor(system, messages, 320);
+      const json = await post(request, secrets, controller.signal);
+      const checked = postCheck(String(readText(json, current.provider)).replace(/\{[^}]*\}/g, ''), 80);
+      if (!checked.ok) return { ok: true, text: heard, tag: 'person' };
+      return { ok: true, tag: 'ai', text: checked.text };
+    } catch {
+      return { ok: true, text: "I'm offline right now, but I'm still here.", tag: 'person' };
+    } finally { if (active === controller) active = null; }
   }
 
   async function ask(input) {
@@ -380,7 +406,7 @@ export async function createCompanionBrain({
     }
   }
 
-  return { handle, file, requestFor, publicStatus };
+  return { handle, file, requestFor, publicStatus, askMessaging };
 }
 
 function redactPayload(payload) {

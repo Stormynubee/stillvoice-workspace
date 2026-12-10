@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld(
     studyInterpret: text => ipcRenderer.invoke('stillvoice:study:interpret', text),
     attendance: (kind, input) => ipcRenderer.invoke('stillvoice:attendance', kind, input),
     companion: (kind, input) => ipcRenderer.invoke('stillvoice:companion', kind, input),
+    companionNudge: input => ipcRenderer.invoke('stillvoice:companion:nudge', input),
     studyUsb: (kind, address) => ipcRenderer.invoke('stillvoice:study:usb', kind, address),
     voiceAvailable: () => ipcRenderer.invoke('stillvoice:voice:available'),
     privateCheckInAvailable: () => ipcRenderer.invoke('stillvoice:check-in:available'),

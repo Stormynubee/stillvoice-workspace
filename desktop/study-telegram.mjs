@@ -3,7 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { MAX_STUDY_INSTRUCTION, studyAction, studyId } from '../server/study-wire.mjs';
 import { typedStudyRequest as typedRequest, studyReceiptMessages as receiptMessages } from './study-message.mjs';
 import { STUDY_VOICE_MAX_BYTES, STUDY_VOICE_MAX_SECONDS } from './study-voice.mjs';
-import { companionChatCommand } from '../src/companion/chat/commands.mjs';
+import { companionChatCommand, nudgeAllowed, scriptedReply, voiceAddressed } from '../src/companion/chat/commands.mjs';
+import { companionPetReply } from '../src/companion/chat/reply.mjs';
 
 const API = 'https://api.telegram.org';
 const POLL_SECONDS = 25;
@@ -157,6 +158,7 @@ export function createStudyTelegram({
     throw new TypeError('Invalid Telegram retry interval.');
   }
   let current = null;
+  let companionAsk = null;
   const running = run => !!run && current === run && !run.signal.aborted && run.state !== 'error';
   const authorized = (run, grant) => running(run) && !!grant && run.grant === grant && !grant.signal.aborted;
   const newGrant = owner => {
@@ -281,7 +283,8 @@ export function createStudyTelegram({
     } else if (isPreview) {
       if (previous === grant.preview) grant.preview = null;
       if (!result.preview) {
-        await sendOwner(run, grant, receiptMessages.has(result.message) ? result.message : 'Request completed. No confirmation is needed.');
+        if (result.undoId && request.action?.kind === 'low-stim') await showConfirmation(run, grant, result.undoId, result.message);
+        else await sendOwner(run, grant, receiptMessages.has(result.message) ? result.message : 'Request completed. No confirmation is needed.');
       } else if (!(await showPreview(run, grant, result.preview, [request.text, request.note].filter(Boolean).join('\n')))) {
         await sendOwner(run, grant, 'No confirmable preview was returned. Check Study Bridge on the PC.');
       }
@@ -294,10 +297,26 @@ export function createStudyTelegram({
 
   async function routeText(run, grant, message, text) {
     if (text.startsWith('/')) {
-      const companion = companionChatCommand(text, { prefix: '/', at: now(), recent: grant.companionRecent || [] });
+      const companion = companionChatCommand(text, {
+        prefix: '/', at: now(), recent: grant.companionRecent || [], pauseUntil: run.rateUntil || 0,
+      });
+      if (companion?.handled && companion.op === 'low-stim') {
+        grant.companionRecent = companion.recent;
+        await route(run, grant, { v: 1, type: 'propose', action: { kind: 'low-stim', on: true } });
+        return;
+      }
       if (companion?.handled) {
         grant.companionRecent = companion.recent;
-        await sendOwner(run, grant, companion.text);
+        if (companion.nudges === true || companion.nudges === false) grant.nudges = companion.nudges && !companion.night;
+        let body = companion.text;
+        if (companion.kind === 'reply') {
+          const answered = await companionPetReply({
+            message: companion.message, ai: run.messagingAi === true, ask: companionAsk, turns: grant.companionTurns || [],
+          });
+          grant.companionTurns = answered.turns;
+          body = answered.text;
+        }
+        await sendOwner(run, grant, body);
         return;
       }
       const command = parseCommand(text);
@@ -353,6 +372,11 @@ export function createStudyTelegram({
       if (!bytes.length || !authorized(run, grant)) return;
       const transcriptionSignal = AbortSignal.any([run.signal, grant.signal, AbortSignal.timeout(30_000)]);
       const result = await cancellable(transcriptionSignal, () => transcribe(bytes, { signal: transcriptionSignal }));
+      if (typeof result === 'string' && voiceAddressed(result)) {
+        if (!authorized(run, grant)) return;
+        await sendOwner(run, grant, `Transcript: ${result.trim().slice(0, 500)}\n\n${scriptedReply(result)}`);
+        return;
+      }
       if (typeof result === 'string') text = spokenRequest(result.trim());
     } catch { /* Never return file paths, URLs, recognizer diagnostics or content from failed audio. */ }
     if (!authorized(run, grant)) return;
@@ -525,7 +549,22 @@ export function createStudyTelegram({
       const changed = !!(run.grant || run.invitation || run.pending);
       run.grant?.control.abort();
       run.grant = run.invitation = run.pending = null;
+      run.messagingAi = false;
       return changed;
+    },
+    setMessaging(on) {
+      if (current) current.messagingAi = on === true;
+      return on === true;
+    },
+    setCompanionAsk(ask) { companionAsk = ask; },
+    noteFocusEnded({ dnd = false } = {}) {
+      const run = current;
+      const grant = run?.grant;
+      if (!authorized(run, grant)) return false;
+      if (!nudgeAllowed({ enabled: grant.nudges === true, sentToday: grant.nudgeCount || 0, at: now(), dnd })) return false;
+      grant.nudgeCount = (grant.nudgeCount || 0) + 1;
+      void sendOwner(run, grant, 'Focus ended. A calm breath is here if you want it.');
+      return true;
     },
     /** Relay exact PC-side resolution to the owning DM without echoing PC-originated text. */
     async publish(source, id, result) {

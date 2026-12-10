@@ -30,6 +30,7 @@ export function studyAction(value) {
   if (!object(value)) return null;
   const { kind, view, operation, minutes, task, title, course } = value;
   if (kind === 'open' && ['write', 'study', 'focus'].includes(view) && keys(value, ['kind', 'view'])) return { kind, view };
+  if (kind === 'low-stim' && (value.on === true || value.on === false) && keys(value, ['kind', 'on'])) return { kind, on: value.on };
   if (kind === 'task' && keys(value, ['kind', 'title', 'course']) && label(title, 100) &&
     (course === undefined || label(course, 80))) {
     return { kind, title: title.trim(), ...(course ? { course: course.trim() } : {}) };

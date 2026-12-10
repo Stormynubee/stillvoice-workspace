@@ -487,6 +487,10 @@ async function prepare() {
     getProfile: () => companion.handle('status', null, 'staff'),
     getMemories: async () => (await companion.handle('status', null, 'staff'))?.memories || [],
   });
+  study.setCompanionAsk(async payload => {
+    const result = await companionBrain.askMessaging(payload);
+    return result?.code === 'safety' ? '' : (typeof result?.text === 'string' ? result.text : '');
+  });
   ipcMain.handle('stillvoice:companion', (event, kind, value) => {
     if (!companionSenderAllowed({ trusted: trustedSender(event), kiosk: kioskSender(event) })) return null;
     if (typeof kind === 'string' && kind.startsWith('brain')) {
@@ -497,6 +501,8 @@ async function prepare() {
     }
     return companion.handle(kind, value, 'staff');
   });
+  ipcMain.handle('stillvoice:companion:nudge', (event, input) =>
+    trustedSender(event) && studyAvailable() ? study.nudge(input) : false);
   ipcMain.handle('stillvoice:study:config', (event, kind, value) =>
     trustedSender(event) && (kind === 'status' || studyAvailable()) ? study.configure(kind, value) : null);
   ipcMain.handle('stillvoice:study:availability', event => Boolean(trustedSender(event) && studyAvailable()));

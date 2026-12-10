@@ -10,10 +10,12 @@ import { createPairingMiddleware } from './pairing.mjs';
 const DEFAULT_DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
 const COMPANION_ROUTES = new Set([
-  '/phone', '/phone/', '/phone/companion', '/phone/companion/', '/companion-sw.js', '/landscape.png',
+  '/phone', '/phone/', '/phone/companion', '/phone/companion/', '/phone/companion/state',
+  '/companion-sw.js', '/companion.webmanifest', '/companion-calm.json', '/landscape.png', '/mark-192.png', '/mark-512.png',
   '/api/pair/phone/join', '/api/pair/phone/sync',
   '/api/pair/phone/command', '/api/pair/phone/disconnect',
 ]);
+const PHONE_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'";
 const MIME_TYPES = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -72,7 +74,8 @@ async function serveStatic(request, response, root) {
       pathname.split('/').some((segment) => segment.startsWith('.'))) {
     return simpleResponse(response, 404, 'Not found');
   }
-  if (pathname === '/' || pathname === '/phone' || pathname === '/phone/' || pathname === '/phone/companion' || pathname === '/phone/companion/') pathname = '/index.html';
+  const phoneCompanion = pathname === '/phone/companion' || pathname === '/phone/companion/';
+  if (pathname === '/' || pathname === '/phone' || pathname === '/phone/' || phoneCompanion) pathname = '/index.html';
   const filename = resolve(root, '.' + pathname);
   if (!filename.startsWith(root + sep)) return simpleResponse(response, 404, 'Not found');
   const item = await stat(filename).catch(() => null);
@@ -91,6 +94,7 @@ async function serveStatic(request, response, root) {
     'Accept-Ranges': 'bytes',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
+    ...(phoneCompanion ? { 'Content-Security-Policy': PHONE_CSP } : {}),
   };
   if (range) headers['Content-Range'] = 'bytes ' + range.start + '-' + range.end + '/' + item.size;
   response.writeHead(range ? 206 : 200, headers);
@@ -105,8 +109,23 @@ export function createStaticServer({ dist = DEFAULT_DIST, tls, pairingMiddleware
   const servePairing = pairingMiddleware ?? createPairingMiddleware(pairing);
   const root = resolve(dist);
   function requestHandler(request, response) {
+    const path = request.url?.split('?')[0] ?? '';
+    if ((request.method === 'GET' || request.method === 'HEAD') && path === '/phone/companion/state') {
+      const header = request.headers.authorization ?? '';
+      const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+      const view = servePairing.companionState?.(token);
+      if (!view) return simpleResponse(response, 401, 'Not paired');
+      const body = JSON.stringify(view);
+      response.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'none'",
+        'Content-Length': Buffer.byteLength(body),
+      });
+      response.end(request.method === 'HEAD' ? undefined : body);
+      return;
+    }
     if (companionOnly) {
-      const path = request.url?.split('?')[0] ?? '';
       if (acceptConnection && !acceptConnection(request.socket)) return simpleResponse(response, 403, 'Companion link only');
       if (!COMPANION_ROUTES.has(path) && !path.startsWith('/assets/')) {
         return simpleResponse(response, 404, 'Not found');

@@ -1,3 +1,5 @@
+import { buildChatPayload } from '../brain/payload.mjs';
+
 const HOUR = 60 * 60_000;
 const QUIET = new Set(['pet', 'breathe', 'toomuch', 'quiet', 'stuck', 'nudges']);
 
@@ -16,14 +18,26 @@ const STEPS = {
   exhale: 'Breathe in for 4. Breathe out for 6.',
 };
 
+const STUCK = ['Open Study', 'Start a 10-minute focus timer', 'Open Focus'];
+
+export const COMPANION_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAANElEQVR4nGP8z8Dwn4EIwDiqgGEQ1kA0gA4gnoH4DyR/QPIHJP9A8gckf0DyByR/QPIHAJ8EBgbm1g0nAAAAAElFTkSuQmCC';
+
 export function phoneCompanionView(status) {
   const source = status && typeof status === 'object' ? status : {};
+  const younger = source.youngerSelf && typeof source.youngerSelf === 'object' ? {
+    hair: clip(source.youngerSelf.hair, 24),
+    skin: clip(source.youngerSelf.skin, 24),
+    shirt: clip(source.youngerSelf.shirt, 24),
+  } : null;
   return {
     name: typeof source.name === 'string' && source.name.trim() ? source.name.trim().slice(0, 40) : 'Companion',
     form: source.form === 'younger-self' ? 'younger-self' : 'pet',
-    palette: typeof source.palette === 'string' ? source.palette : 'dusk',
-    growth: Array.isArray(source.growth) ? source.growth.map(item => item?.id).filter(Boolean).slice(0, 8) : [],
+    species: typeof source.species === 'string' ? source.species.slice(0, 40) : '',
+    youngerSelf: younger,
+    palette: typeof source.palette === 'string' ? source.palette.slice(0, 24) : 'dusk',
+    growth: Array.isArray(source.growth) ? source.growth.map(item => item?.id || item).filter(id => typeof id === 'string').slice(0, 8) : [],
     language: source.language === 'hi' || source.language === 'or' ? source.language : 'en',
+    voice: source.voice === 'off' ? 'off' : 'on',
   };
 }
 
@@ -32,7 +46,13 @@ export function queueOffline(item, now, queuedAt) {
   return { queued: item, expiresAt: queuedAt + 10 * 60_000 };
 }
 
-export function companionChatCommand(text, { prefix = '!', group = false, at = 0, recent = [] } = {}) {
+export function voiceAddressed(text) {
+  const body = String(text || '').trim().replace(/^[!/]\s*/, '');
+  const head = body.split(/\s+/)[0]?.toLowerCase();
+  return QUIET.has(head);
+}
+
+export function companionChatCommand(text, { prefix = '!', group = false, at = 0, recent = [], pauseUntil = 0 } = {}) {
   if (group) return { handled: true, text: 'Companion commands stay in a private chat.', recent };
   if (typeof text !== 'string') return null;
   const body = text.trim();
@@ -43,26 +63,27 @@ export function companionChatCommand(text, { prefix = '!', group = false, at = 0
   const name = (head || '').toLowerCase();
   if (!QUIET.has(name)) return null;
   const stamps = recent.filter(stamp => at - stamp < HOUR);
+  if (pauseUntil && at < pauseUntil) return { handled: true, text: 'Companion commands are paused for a while.', recent: stamps, backoff: true };
   if (stamps.length >= 20) return { handled: true, text: 'Companion commands are paused for a while.', recent: stamps };
   const next = [...stamps, at];
-  return { handled: true, recent: next, ...reply(name, tail.join(' '), at) };
+  return { handled: true, recent: next, ...reply(name, tail.join(' '), at, mark) };
 }
 
-function reply(name, argument, at) {
-  if (name === 'pet' && !argument) return { text: 'Hello. I am here beside your study.' };
-  if (name === 'pet') return { text: scriptedReply(argument), kind: 'reply' };
+function reply(name, argument, at, mark) {
+  if (name === 'pet' && !argument) return { text: 'Hello. I am here beside your study.', card: true };
+  if (name === 'pet') return { text: scriptedReply(argument), kind: 'reply', message: argument };
   if (name === 'breathe') {
     if (argument.toLowerCase() === 'wim') return { text: 'Energise breathing is only on the PC, sitting down.' };
     const key = argument.toLowerCase();
-    return { text: STEPS[key] || STEPS.sigh, kind: 'breathe' };
+    return { text: STEPS[key] || STEPS.sigh, kind: 'breathe', pattern: STEPS[key] ? key : 'sigh' };
   }
-  if (name === 'toomuch') return { text: 'Find one thing you can see. Find one sound. Let your shoulders drop.' };
-  if (name === 'quiet') return { text: 'Low-stim is on for the PC. Reply undo quiet to turn it off.', undo: 'quiet' };
-  if (name === 'stuck') return { text: 'Three choices: open Study, start a short focus, or take a calm breath.', options: 3 };
+  if (name === 'toomuch') return { text: `Find one thing you can see. Find one sound. Let your shoulders drop.\nReply ${mark}quiet to quiet your PC.` };
+  if (name === 'quiet') return { text: `Low-stim is on for the PC. Reply ${mark}undo to turn it off.`, op: 'low-stim', on: true };
+  if (name === 'stuck') return { text: STUCK.map((line, index) => `${index + 1}. ${line}`).join('\n'), options: 3, commands: STUCK };
   const on = argument.toLowerCase() !== 'off';
   const hour = new Date(at).getHours();
   const night = hour >= 21 || hour < 7;
-  return { text: on ? (night ? 'Nudges stay quiet overnight.' : 'I will send one note when Focus ends.') : 'Nudges are off.', nudges: on && !night };
+  return { text: on ? (night ? 'Nudges stay quiet overnight.' : 'I will send one note when Focus ends.') : 'Nudges are off.', nudges: on, night };
 }
 
 export function scriptedReply(message) {
@@ -77,8 +98,19 @@ export function companionAiReply({ message, ai = false, unsafe = false, modelTex
   return { text: clean.trim() || scriptedReply(message), ai: true, actions: 0 };
 }
 
-export function nudgeAllowed({ enabled, sentToday, at }) {
+export function messagingPayload(input = {}) {
+  const payload = buildChatPayload({ ...input, memories: [] });
+  payload.memories = [];
+  payload.turns = (payload.turns || []).slice(-4);
+  return payload;
+}
+
+export function nudgeAllowed({ enabled, sentToday, at, dnd = false }) {
   const hour = new Date(at).getHours();
-  if (!enabled || sentToday >= 6 || hour >= 21 || hour < 7) return false;
+  if (!enabled || dnd || sentToday >= 6 || hour >= 21 || hour < 7) return false;
   return true;
+}
+
+function clip(value, max) {
+  return typeof value === 'string' ? value.slice(0, max) : '';
 }

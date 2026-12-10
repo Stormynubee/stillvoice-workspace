@@ -93,9 +93,11 @@ export async function createStudyBridgeHost({
   runTelegram();
 
   function runDiscord() {
-    const { discordOn, discordOwner } = settings.current();
+    const { discordOn, discordOwner, companionMessaging } = settings.current();
     const token = settings.decrypt('discordToken');
-    return !closed && discordOn === true && discord.start({ token, owner: discordOwner });
+    const started = !closed && discordOn === true && discord.start({ token, owner: discordOwner });
+    if (started) discord.setMessaging(companionMessaging === true);
+    return started;
   }
   runDiscord();
 
@@ -184,6 +186,16 @@ export async function createStudyBridgeHost({
         return discord.setMode(input) ? configured(`Discord ${input === 'instant' ? 'Instant' : 'Review'} mode is active for this session.`)
           : { ok: false, message: 'Connect the Discord bot and approve an account before changing its mode.' };
       }
+      case 'discord:messaging': {
+        if (!available()) return unavailable;
+        const on = input === true;
+        discord.setMessaging(on);
+        telegram.setMessaging(on);
+        await settings.set({ companionMessaging: on });
+        return configured(on
+          ? 'Companion chat is on. Discord and Telegram messages are not end-to-end encrypted.'
+          : 'Companion chat replies stay scripted.');
+      }
       case 'token': {
         if (typeof input !== 'string' || !/^\d{1,20}:[A-Za-z0-9_-]{1,100}$/.test(input)) return invalid;
         const telegramToken = settings.encrypt(input);
@@ -262,6 +274,16 @@ export async function createStudyBridgeHost({
       clearTimeout(pending.timer);
       pending.resolve(available() ? publicStudyResult(result) ?? invalid : unavailable);
       return true;
+    },
+    nudge(input) {
+      const dnd = input?.dnd === true;
+      const discordSent = discord.noteFocusEnded({ dnd });
+      const telegramSent = telegram.noteFocusEnded({ dnd });
+      return discordSent || telegramSent;
+    },
+    setCompanionAsk(ask) {
+      discord.setCompanionAsk(ask);
+      telegram.setCompanionAsk(ask);
     },
     publish(source, id, result) {
       if (typeof source !== 'string') return false;

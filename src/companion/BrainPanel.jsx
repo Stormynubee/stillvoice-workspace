@@ -157,7 +157,7 @@ export function QuestionCard({ language, question, appName, onClose }) {
       </div>}
       <button type="button" className="button" data-gesture onClick={async () => {
         const result = await companionCall('brainSeen');
-        setSeen(JSON.stringify(result?.payload || {}, null, 2));
+        setSeen(JSON.stringify({ desktop: result?.payload || {}, messaging: result?.messaging || null }, null, 2));
       }}>{say('What the AI sees')}</button>
       {seen && <pre className="companion-seen">{seen}</pre>}
     </div>}

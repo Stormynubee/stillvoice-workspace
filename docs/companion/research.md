@@ -203,6 +203,11 @@ These are the patterns the desktop already cites. The companion only joins contr
 - Windows Voice Access shows that spoken window commands are a known accessibility pattern. It does not measure this companion.
 - The OWASP pages describe failure modes. They do not certify this registry.
 - IsPassword and UIPI are the reasons typing is refused. This PC was not used to try a real password box, because the .NET build is not here.
+- A phone breathing study in adolescents is not proof that this page helps. Schleicher and colleagues compared an app-guided 5-second breath with sitting quietly after a stress test. Heart-rate variability differed. Mood did not clearly favour the app, and some students found the paced breath uncomfortable. It is not a school study of StillVoice.
+- A preference survey about text messages is not evidence that a Discord or Telegram nudge is welcome. Youth in that survey said too many texts, or texts that repeat other information, get in the way. This app caps nudges and stays quiet overnight and during Do not disturb.
+- Notification studies show that alerts can pull attention off a task. They do not set a safe number of messages for this companion. Six a day is a limit, not a measured dose.
+- Discord’s own pages say voice and video calls are end-to-end encrypted and that text messages are not. Telegram’s Bot API is an HTTPS interface to Telegram’s server. Secret chats are a different, end-to-end mode, and a bot is not that. Neither page makes a StillVoice DM private.
+- The MDN caching guide explains how a service worker can keep an app shell offline. It does not say this phone page is a medical tool, and it does not cover schoolwork. This cache is the shell, the picture, and the calm steps.
 
 ## Phase 5 sources, opened in this session
 
@@ -223,3 +228,14 @@ These are the patterns the desktop already cites. The companion only joins contr
 - Opened: Microsoft, “Automation Element Property Identifiers.” https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-automation-element-propids `UIA_IsPasswordPropertyId` (30019) is true when the focused control holds a password, and clients should not echo that input.
 - Opened: “Security Considerations for Assistive Technologies.” https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-securityoverview A normal app cannot drive an elevated window. User Interface Privilege Isolation keeps that wall.
 - Use here: typed text is shown first, capped at 2000 characters, and refused when the focused control is a password or the window is elevated.
+
+## Phase 6 sources, opened in this session
+
+- Opened: Schleicher and colleagues, “Does it need an app?” Psychoneuroendocrinology, 2024. https://pubmed.ncbi.nlm.nih.gov/39116517/ Adolescents used a phone-guided 5-in, 5-out breath or sat quietly after a stress test. The paced breath changed a heart-rate measure. It did not clearly feel better, and some students found it uncomfortable.
+- Opened: “Preferences for Text Messaging Supports During Youth Transition to Adult Mental Health Services.” https://pmc.ncbi.nlm.nih.gov/articles/PMC11387913/ Youth said personalized, short texts help, and too many texts get in the way. This is a preference survey, not a trial of Discord.
+- Opened: “Effects of task interruptions caused by notifications from communication applications on strain and performance.” https://pmc.ncbi.nlm.nih.gov/articles/PMC10244611/ Notifications from chat apps interrupted a task. The paper does not set a dose for this companion.
+- Opened: Discord, “Meet DAVE.” https://discord.com/blog/meet-dave-e2ee-for-audio-video The page says audio and video will be end-to-end encrypted and that messages on Discord are not.
+- Opened: Discord, “Every Voice and Video Call on Discord Is Now End-to-End Encrypted.” https://discord.com/blog/every-voice-and-video-call-on-discord-is-now-end-to-end-encrypted The page says there are no current plans to extend that encryption to text.
+- Opened: Telegram, “Bots: An introduction for developers.” https://core.telegram.org/bots The bot talks to Telegram’s server over HTTPS. That server handles encryption with Telegram. A bot chat is not a secret chat.
+- Opened: Telegram, “End-to-End Encryption, Secret Chats.” https://core.telegram.org/api/end-to-end Secret chats are one-to-one and use a key held by the two people in the chat.
+- Opened: MDN, “Caching.” https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching A service worker can precache an app shell and leave other requests on the network. POST requests are not cached.

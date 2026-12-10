@@ -1,0 +1,14 @@
+{
+  "breaths": {
+    "cyclic-sigh": "Breathe in through your nose. Sip in a little more. Breathe out slowly.",
+    "extended-exhale": "Breathe in for 4. Breathe out for 6.",
+    "box": "Breathe in for 4, hold for 4, out for 4, hold for 4.",
+    "lake": "Breathe in for 5. Breathe out for 5.",
+    "four-seven-eight": "Breathe in for 4, hold for 7, breathe out for 8."
+  },
+  "movement": [
+    "Roll your shoulders. Skip anything that hurts your skin or joints.",
+    "Open and close your hands. Skip anything that hurts your skin or joints."
+  ],
+  "grounding": "Find one thing you can see. Find one sound. Let your shoulders drop."
+}

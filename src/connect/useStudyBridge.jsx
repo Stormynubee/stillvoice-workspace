@@ -15,6 +15,7 @@ export function useStudyBridge({ state, save, open, available }) {
     open: app => latest.current.open(app),
     onChange: setView,
     propose: text => globalThis.stillvoiceDesktop?.studyInterpret?.(text),
+    onLowStim: on => dispatchEvent(new CustomEvent('stillvoice:bridge-low-stim', { detail: on === true })),
   }));
   useLayoutEffect(() => {
     bridge.setAvailable(enabled);

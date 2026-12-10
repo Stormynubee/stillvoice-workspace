@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
+import { phoneCompanionView } from '../src/companion/chat/commands.mjs';
 import { publicStudyResult, studyRequest } from './study-wire.mjs';
 
 const INVITE_LIFETIME = 120_000;
@@ -268,6 +269,7 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
       if (path === 'host/sync') {
         host.lastSeen = now();
         if (data.snapshot) host.snapshot = publicSnapshot(data.snapshot);
+        if (data.companion) host.companion = phoneCompanionView(data.companion);
         host.study = studyEnabled ? publicStudyResult(data.study) : null;
         const pending = host.phone && !host.phone.approved
           ? { id: host.phone.id, deviceName: host.phone.deviceName, expiresAt: host.phone.expiresAt } : null;
@@ -355,6 +357,11 @@ export function createPairingMiddleware({ now = Date.now, lan = false, allowedHo
     }
     return reply(response, 404, { error: 'not_found' });
   }
+  middleware.companionState = token => {
+    const host = joins.get(token);
+    if (!host?.phone?.approved) return null;
+    return phoneCompanionView(host.companion || {});
+  };
   middleware.setStudyEnabled = enabled => {
     studyEnabled = enabled;
     if (enabled) return;
