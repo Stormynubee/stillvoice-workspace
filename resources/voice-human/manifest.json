@@ -1,0 +1,12 @@
+{
+  "lines": [
+    {
+      "id": "breathe-out",
+      "text": "Breathe out slowly. You can stay right here.",
+      "languages": ["en", "hi", "or"],
+      "credit": "",
+      "consent": "The speaker agreed to this short calm line being shipped with StillVoice.",
+      "licence": ""
+    }
+  ]
+}

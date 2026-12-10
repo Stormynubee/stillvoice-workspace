@@ -1,0 +1,4 @@
+{
+  "note": "Kokoro-82M weights are Apache-2.0 (https://huggingface.co/hexgrad/Kokoro-82M). Piper voices are not listed here until each voice card is checked. Hashes are filled only after a file is downloaded and hashed. An empty list fails closed.",
+  "files": {}
+}

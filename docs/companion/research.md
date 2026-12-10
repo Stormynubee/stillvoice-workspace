@@ -144,6 +144,42 @@ These are the patterns the desktop already cites. The companion only joins contr
 - The body-doubling sources already opened in phase 1 (the VR brick study and the in-dorm robot) are about starting and staying with a task while someone is nearby. They are not evidence that a glow detects being stuck.
 - Use here: “Pick just one thing” and “Start a 10-minute focus” are offers. A running timer is left alone.
 
+## Phase 4 sources, opened in this session
+
+### Slow breathing
+
+- Citation: Balban, M. Y., and others. “Brief structured respiration practices enhance mood and reduce physiological arousal.” Cell Reports Medicine, 2023. https://www.cell.com/cell-reports-medicine/fulltext/S2666-3791(22)00474-8 and the open copy https://pmc.ncbi.nlm.nih.gov/articles/PMC9873947/. Trial NCT05304000, opened at https://clinicaltrials.gov/study/NCT05304000.
+- Opened: those pages. The trial compared about five minutes a day of cyclic sighing, box breathing, or cyclic hyperventilation with retention, against mindfulness meditation, for one month. Cyclic sighing is a second inhale through the nose and a long exhale through the mouth. The opened abstract says exhale-focused cyclic sighing improved mood and lowered breathing rate more than the mindfulness comparison. It does not publish a metronome in milliseconds.
+- Use here: cyclic sigh is the default calm breath, offered for one to five minutes. The pacer uses 2 seconds, 1 second, and 6 seconds so it can be tested. That timing is a practical reading of the instructions.
+- Citation: Zaccaro, A., and others. “How Breath-Control Can Change Your Life.” Frontiers in Human Neuroscience, 2018. https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2018.00353/full
+- Opened: that page. It reviews slow breathing under 10 breaths a minute in healthy people. The authors say the evidence is limited and the techniques differ.
+- Citation: Lehrer, P. M., and Gevirtz, R. “Heart rate variability biofeedback: how and why does it work?” Frontiers in Psychology, 2014. https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.00756/full
+- Opened: that page. It describes breathing near six breaths a minute, where heart rate and breathing line up. Steffen and others, opened at https://www.frontiersin.org/journals/public-health/articles/10.3389/fpubh.2017.00222/full, used about six breaths a minute and found a mood difference in a small lab session.
+- Use here: extended exhale is 4 seconds in and 6 seconds out. Lake breath is 5 in and 5 out. Both are about six breaths a minute. 4-7-8 is labeled “traditional; weaker evidence” because these papers do not test that count.
+
+### Power breathing, and why it is gated
+
+- Citation: Kox, M., and others. “Voluntary activation of the sympathetic nervous system and attenuation of the innate immune response in humans.” PNAS, 2014. https://www.pnas.org/doi/10.1073/pnas.1322174111
+- Opened: that page. Twelve trained volunteers used meditation, fast breathing with breath holds, and cold exposure, then received endotoxin in a lab. Epinephrine rose and some inflammatory markers were lower than in the untrained group. The page describes a medical experiment, not a home routine for students. This app uses none of the cold exposure.
+- Opened: https://www.wimhofmethod.com/faq and https://www.wimhofmethod.com/what-is-shallow-water-blackout. The FAQ says to sit or lie down, never practice in or near water, while driving, or where fainting could hurt someone, and lists epilepsy, heart disease, high blood pressure, and pregnancy among the reasons to skip or ask a clinician. The blackout page says deep breathing can delay the urge to breathe and that a person can pass out.
+- Opened: Royal Life Saving Society UK, https://www.rlss.org.uk/shallow-water-blackout-hyperventilation-and-breath-holding-gs005. It says hyperventilation before a breath hold can lead to blackout in water of any depth.
+- Use here: power breathing is only on the Energise screen. Two confirmations are required every time. Holds end at 60 seconds. Under 18 it stays locked until a separate grown-up passphrase. It is refused in Focus Lock and in Low-stim. There is no cold, ice, or shower text.
+
+### Too much, as a choice the student makes
+
+- Citation: Lane, S. J., and Reynolds, S. “Sensory Over-Responsivity as an Added Dimension in ADHD.” Frontiers in Integrative Neuroscience, 2019. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6742721/
+- Opened: that page. It says sensory over-responsivity is not present in every child with ADHD, and that a strong response to sound, light, or touch can go along with anxiety. It is not a test this app runs.
+- Also opened: Yuan, H.-L., and others, “Interventions for Sensory Over-Responsivity in Individuals with Autism Spectrum Disorder.” Children, 2022. https://www.mdpi.com/2227-9067/9/10/1584 (the PDF opened). It describes over-responsivity as a strong or long reaction to sensation. The review is about other people’s interventions, not this desktop.
+- Citation: W3C. “Making Content Usable for People with Cognitive and Learning Disabilities.” https://www.w3.org/TR/coga-usable/
+- Opened: that note. Objective 5 says distractions can stop a task, and that people need a way to control interruptions.
+- Use here: Low-stim starts only when the student says so. The chips are not saved. The screen gets quieter, plainer, and larger. Nothing is inferred from the camera.
+
+### Voices
+
+- Opened: https://huggingface.co/hexgrad/Kokoro-82M. The card says the weights are Apache-2.0.
+- Opened: https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md. Piper says each voice has its own licence, and a voice is not cleared just because the software is. No Piper voice is shipped until its card is checked and its file hash is written down.
+- Use here: human recordings come first. Neural files are downloaded only when the manifest has a real hash. Odia does not borrow a Hindi voice. Cloud speech is off until a key is saved, and it is not used to time a breath.
+
 ## What this does not prove
 
 - It does not prove that a lakeshore moth, otter, heron, or frog helps anyone study, focus, or feel better.
@@ -161,3 +197,6 @@ These are the patterns the desktop already cites. The companion only joins contr
 - Aleven’s help-avoidance findings come from a math tutor with hints, not from a writing or reading desktop. Beck and Gong’s wheel-spinning is about failing to master a tutor skill. Neither result proves that a 90-second pause in Write is unproductive.
 - Mark, Gudith, and Klocke measured office email in a lab. A quiet glow is still an interruption. The rate limits are a design choice, not a measured safe dose.
 - The dwell papers are about typing with eye gaze or a switch, mostly with small groups. They do not prove that adding 200 milliseconds, or the next step in the existing dwell list, is the right change for any one student.
+- Breathing helps some people some of the time. Balban’s trial was remote and about mood after five minutes a day. Zaccaro’s review says the slow-breathing evidence is uneven. None of this is treatment, and the app does not say it treats anxiety, ADHD, or autism.
+- Kox and colleagues studied trained adults during an endotoxin infusion, with cold exposure included. That is not evidence for a student doing three rounds of fast breathing at a desk.
+- Sensory over-responsivity papers describe groups. They do not tell this app when one student has had enough. Only the student’s own “Too much” does that.

@@ -7,6 +7,8 @@ import CompanionEditor from './CompanionEditor.jsx';
 import CompanionFigure from './Figure.jsx';
 import { BrainSettings, QuestionCard } from './BrainPanel.jsx';
 import { StuckSettings, stuckSelf } from './stuck/StuckHelp.jsx';
+import { CalmSettings, openTooMuch } from './calm/CalmKit.jsx';
+import { movementOffer } from './calm/session.mjs';
 import './companion.css';
 
 const CHIPS = ['quiet mornings', 'reading by the window', 'short breaks'];
@@ -63,6 +65,7 @@ export function CompanionSettings({ language = 'en' }) {
     {status.off && <p>{say('The companion stays off until you turn it on here.')}</p>}
     <BrainSettings language={language}/>
     <StuckSettings/>
+    <CalmSettings/>
     <button type="button" className="button" data-gesture onClick={() => setEditing(value => !value)}>{say('Change companion')}</button>
     {editing && <CompanionEditor language={language} initial={status} layout="page" onDone={() => setEditing(false)}/>}
     <MemoryJar language={language} status={status}/>
@@ -148,6 +151,8 @@ export default function CompanionDock({
       void moment('focus-start', 'focus-start:' + focus.started);
     }
     if (previous.status !== 'finished' && focus.status === 'finished' && focus.phase === 'focus' && focus.mode !== 'stopwatch') {
+      const minutes = (focus.durationMs || 0) / 60000;
+      setBubble(movementOffer(minutes, false) ? 'A short movement is here if you want it.' : 'A calm breath is here if you want it.');
       void moment('focus-done', 'focus-done:' + focus.completed);
       void companionCall('brainQuestion', { moment: 'after-focus', language }).then(result => {
         if (result?.question) setQuestion(result.question);
@@ -235,6 +240,7 @@ export default function CompanionDock({
           quick: ['A small step', 'Not sure yet', 'I want a break'],
         })}>{say('Ask me a question')}</button>
         <button type="button" className="button" data-gesture onClick={() => stuckSelf()}>I'm stuck</button>
+        <button type="button" className="button" data-gesture onClick={() => openTooMuch()}>Too much</button>
         <button type="button" className="button" data-gesture onClick={() => { setOpen(false); onOpenSettings?.(); }}>{say('Settings')}</button>
       </div>}
       {panel === 'memory' && <>

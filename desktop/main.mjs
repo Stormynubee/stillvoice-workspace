@@ -24,6 +24,7 @@ import { createStudyBridgeHost } from './study-bridge-host.mjs';
 import { createAttendanceHost } from './attendance-host.mjs';
 import { companionSenderAllowed, createCompanionStore } from './companion-store.mjs';
 import { createCompanionBrain } from './companion-brain.mjs';
+import { createCompanionVoice } from './companion-voice.mjs';
 import { createAttendanceRuntime } from './attendance-runtime.mjs';
 import { createStudyUsb } from './study-usb.mjs';
 
@@ -452,6 +453,7 @@ async function prepare() {
   ipcMain.handle('stillvoice:attendance:kiosk', (event, kind, value) =>
     kioskSender(event) && attendance ? attendance.handle(kind, value, 'kiosk') : null);
   const companion = await createCompanionStore({ directory: app.getPath('userData'), safeStorage });
+  const companionVoice = await createCompanionVoice({ directory: app.getPath('userData'), safeStorage });
   const companionBrain = await createCompanionBrain({
     directory: app.getPath('userData'), safeStorage,
     getCommandCode: () => study.commandCode(),
@@ -462,6 +464,9 @@ async function prepare() {
     if (!companionSenderAllowed({ trusted: trustedSender(event), kiosk: kioskSender(event) })) return null;
     if (typeof kind === 'string' && kind.startsWith('brain')) {
       return companionBrain.handle(kind, value, 'staff');
+    }
+    if (typeof kind === 'string' && (kind.startsWith('voice') || kind.startsWith('grownup'))) {
+      return companionVoice.handle(kind, value);
     }
     return companion.handle(kind, value, 'staff');
   });

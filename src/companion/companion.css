@@ -86,3 +86,17 @@
   .stuck-glow { animation: none; }
 }
 .desktop.reduce-motion .stuck-glow { animation: none; }
+.too-much-switch { position: fixed; left: 24px; bottom: 88px; z-index: 15; }
+.calm-kit { position: fixed; left: 24px; bottom: 140px; z-index: 18; width: min(420px, calc(100vw - 32px)); max-height: min(70vh, 560px); overflow: auto; padding: 16px; border-radius: 16px; background: #FBF8F3; color: #243028; box-shadow: 0 8px 24px rgba(36, 48, 40, .16); }
+.calm-kit .setting-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin: 10px 0; }
+.calm-pacer { width: 96px; height: 96px; border-radius: 50%; background: #54755F; opacity: .8; }
+.calm-stop { min-height: 48px; min-width: 48px; }
+.desktop[data-low-stim="true"] { background: #FBF8F3; color: #243028; }
+.desktop[data-low-stim="true"] .taskbar-app:not(:has(.is-current)) { display: none; }
+.desktop[data-low-stim="true"] .tray-bell i { display: none; }
+.desktop[data-low-stim="true"] .pin, .desktop[data-low-stim="true"] .button { min-height: 44px; }
+.desktop[data-low-stim="true"] .companion-line { display: none; }
+.desktop[data-low-stim="true"] .companion-open { transform: scale(.8); }
+@media (prefers-reduced-motion: reduce) {
+  .calm-pacer { display: none; }
+}

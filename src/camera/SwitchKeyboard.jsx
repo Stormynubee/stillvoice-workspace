@@ -98,6 +98,7 @@ export default function SwitchKeyboard({ groups, media, speed, setSpeed, blocked
     </div>
     <div className="actions">
       <button className="button" type="button" data-gesture onClick={active ? pause : () => start()}>{active ? 'Pause scanning' : 'Start scanning'}</button>
+      <button className="button" type="button" data-gesture onClick={() => dispatchEvent(new Event('stillvoice:too-much'))}>Too much</button>
       {cameraReady && !scanSwitch && <button className="button" type="button" data-gesture onClick={() => start(direction)}>Use camera switch</button>}
       {active && <button className="button primary switch-select" type="button" data-gesture
         onPointerDown={() => {

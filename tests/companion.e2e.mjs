@@ -111,6 +111,8 @@ async function workspace(width, height, reducedMotion = 'no-preference', clock =
           return Promise.resolve({ ok: true, tag: 'ai', text: 'You said today felt heavy.', proposal: 'you like quiet mornings' });
         }
         if (kind === 'brainSeen') return Promise.resolve({ ok: true, payload: lastPayload });
+        if (kind === 'grownupSet') { state.grownup = value?.passphrase; return Promise.resolve({ ok: Boolean(value?.passphrase) }); }
+        if (kind === 'grownupCheck') return Promise.resolve({ ok: state.grownup != null && value?.passphrase === state.grownup });
         return Promise.resolve({ ok: false });
       },
       privateCheckInAvailable: () => Promise.resolve(true),
@@ -371,9 +373,57 @@ try {
       dispatchEvent(new CustomEvent('stillvoice:stuck-event', { detail: { type: 'reader', t: Date.now() - 400_000, app: 'reader', ref: '2' } }));
     });
   });
+  await stuck.keyboard.press('Control+Shift+Q');
+  const tooMuch = stuck.getByRole('dialog', { name: 'Too much' });
+  await tooMuch.waitFor();
+  await tooMuch.screenshot({ path: shots + '/too-much.png' });
+  await stuck.locator('[data-low-stim="true"]').screenshot({ path: shots + '/low-stim.png' });
+  await button(tooMuch, 'Skip').click();
+  await button(tooMuch, 'A calm breath').click();
+  await tooMuch.locator('.calm-caption', { hasText: 'Breathe in through your nose' }).waitFor();
+  await tooMuch.screenshot({ path: shots + '/calm-pacer.png' });
+  await button(tooMuch, 'Leave low-stim').click();
+  await stuck.locator('[data-low-stim="false"]').waitFor();
+  await stuck.locator('[data-too-much]').focus();
+  await stuck.keyboard.press('Space');
+  await tooMuch.waitFor();
+  await button(tooMuch, 'Body feels tense').click();
+  await button(tooMuch, 'Hand and body reset').click();
+  await button(tooMuch, 'Skip').click();
+  await button(tooMuch, 'Leave low-stim').click();
+  const calmSettings = await launchApp(stuck, 'Settings');
+  await calmSettings.getByLabel('Age band').selectOption('18-plus');
+  await button(calmSettings, 'Energise').click();
+  const safety = stuck.getByRole('dialog', { name: 'Energise breathing' });
+  await safety.waitFor();
+  await safety.screenshot({ path: shots + '/wim-hof-safety.png' });
+  await safety.getByLabel('I am sitting or lying down').check();
+  await safety.getByLabel('I am not in or near water').check();
+  await button(safety, 'Begin').click();
+  await stuck.keyboard.press('Escape');
+  await safety.getByText('Breathe in your own time').waitFor();
+  await button(safety, 'Back').click();
+  await button(calmSettings, 'Energise').click();
+  await safety.getByLabel('I am sitting or lying down').check();
+  await safety.getByLabel('I am not in or near water').check();
+  await button(safety, 'Begin').click();
+  await stuck.evaluate(() => dispatchEvent(new Event('stillvoice:calm-stop')));
+  await safety.getByText('Breathe in your own time').waitFor();
   assert.deepEqual(errors, []);
   await stuck.context().close();
-  console.log('PASS stuck consent, glow, ladder, undo, and not now');
+  console.log('PASS stuck consent, glow, ladder, undo, not now, low-stim, and breathing stop');
+
+  const quietMotion = await workspace(1280, 800, 'reduce');
+  await finishBoot(quietMotion);
+  await button(quietMotion.locator('.companion-card'), 'Not now').click();
+  await quietMotion.keyboard.press('Control+Shift+Q');
+  const quietToo = quietMotion.getByRole('dialog', { name: 'Too much' });
+  await button(quietToo, 'Skip').click();
+  await button(quietToo, 'A calm breath').click();
+  await quietToo.locator('.calm-count').waitFor();
+  assert.equal(await quietToo.locator('.calm-pacer').count(), 0);
+  await quietMotion.context().close();
+  console.log('PASS reduced-motion text pacer');
 } finally {
   await browser.close();
 }

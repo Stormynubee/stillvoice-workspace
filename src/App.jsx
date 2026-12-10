@@ -40,6 +40,8 @@ import { StudyBridgeControls } from './connect/StudyBridge.jsx';
 import { useStudyBridge } from './connect/useStudyBridge.jsx';
 import CompanionDock, { CompanionSettings } from './companion/Companion.jsx';
 import StuckHelp from './companion/stuck/StuckHelp.jsx';
+import CalmKit, { CalmSettings } from './companion/calm/CalmKit.jsx';
+import { enterLowStim, exitLowStim, holdBridge } from './companion/calm/session.mjs';
 import { companionCall } from './companion/client.js';
 import { emitStuck } from './companion/stuck/events.mjs';
 import { tenMinuteFocus } from './companion/stuck/detector.mjs';
@@ -146,6 +148,9 @@ export default function App({ mood }) {
   const [startup] = useState(() => bootProfile(mood, state.resumeApp));
   const [mode, setMode] = useState(startup.mood);
   const [focusLocked, setFocusLocked] = useState(false);
+  const [lowStim, setLowStim] = useState(null);
+  const [calmView, setCalmView] = useState(null);
+  const bridgeQueue = useRef([]);
   const [webEntry, setWebEntry] = useState('');
   const [lastDirection, setLastDirection] = useState('');
   const [appearanceOverrides, setAppearanceOverrides] = useState(startup.appearance);
@@ -444,6 +449,11 @@ export default function App({ mood }) {
         dispatchEvent(new Event('stillvoice:stuck-self'));
         return;
       }
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'q') {
+        event.preventDefault();
+        dispatchEvent(new Event('stillvoice:too-much'));
+        return;
+      }
       if (event.key === 'Escape' && media.air && !focusLocked) {
         media.setAir(false);
         return;
@@ -695,8 +705,9 @@ export default function App({ mood }) {
       return { notice: 'A 10-minute focus started.' };
     }
     if (id === 'pause') {
-      takeBreak();
-      return { notice: 'A 2-minute pause is open.' };
+      dispatchEvent(new Event('stillvoice:too-much'));
+      dispatchEvent(new CustomEvent('stillvoice:calm-open', { detail: 'breath' }));
+      return { notice: 'A calm breath is open.' };
     }
     if (id === 'task') {
       const task = stateRef.current.tasks.find(item => item.id === extra.id);
@@ -791,6 +802,12 @@ export default function App({ mood }) {
         return pause ? 'Focus timer paused.' : 'Focus timer resumed.';
       }
       case 'take-break': takeBreak(); return 'Your place is saved. Choose a StillVoice break.';
+      case 'too-much':
+        dispatchEvent(new Event('stillvoice:too-much'));
+        return 'Low-stim is on.';
+      case 'calm-stop':
+        dispatchEvent(new Event('stillvoice:calm-stop'));
+        return 'Stopping.';
       case 'stuck':
         dispatchEvent(new Event('stillvoice:stuck-self'));
         return 'A hand is here if you want it.';
@@ -1210,9 +1227,65 @@ export default function App({ mood }) {
     } },
     { label: appearance.quiet ? 'Exit Quiet View' : 'Quiet View', icon: Flower2, action: () => settings('quiet', !appearance.quiet) },
   ];
-  const background = desktopOptions.wallpaper === 'custom' && !wallpaper.url ? 'lake' : desktopOptions.wallpaper;
+  const lowRef = useRef(null);
+  useEffect(() => {
+    function begin() {
+      if (!lowRef.current) {
+        const entered = enterLowStim({
+          quiet: appearance.quiet, reducedMotion: appearance.reducedMotion, largeText: appearance.largeText,
+          dnd: preferences.dnd, wallpaper: desktopOptions.wallpaper, volume: stateRef.current.settings.volume,
+          focusLock: focusLocked, currentApp: appRef.current,
+        });
+        lowRef.current = entered;
+        setLowStim(entered);
+        settings('quiet', true);
+        settings('reducedMotion', true);
+        settings('largeText', true);
+        settings('dnd', true);
+        settings('wallpaper', 'paper');
+        sound.stop();
+      }
+      setCalmView(view => view || 'too-much');
+    }
+    function openCalm(event) {
+      if (event.detail === 'safety' || event.detail === 'power') {
+        setCalmView(event.detail);
+        return;
+      }
+      begin();
+      if (event.detail) setCalmView(event.detail);
+    }
+    function leave() {
+      const entered = lowRef.current;
+      if (entered) {
+        const previous = exitLowStim(entered);
+        settings('quiet', previous.quiet === true);
+        settings('reducedMotion', previous.reducedMotion === true);
+        settings('largeText', previous.largeText === true);
+        settings('dnd', previous.dnd === true);
+        settings('wallpaper', previous.wallpaper || 'lake');
+        if (Number.isFinite(previous.volume)) settings('volume', previous.volume);
+        lowRef.current = null;
+        setLowStim(null);
+      }
+      setCalmView(null);
+    }
+    addEventListener('stillvoice:too-much', begin);
+    addEventListener('stillvoice:calm-open', openCalm);
+    addEventListener('stillvoice:calm-leave', leave);
+    return () => {
+      removeEventListener('stillvoice:too-much', begin);
+      removeEventListener('stillvoice:calm-open', openCalm);
+      removeEventListener('stillvoice:calm-leave', leave);
+    };
+  }, [appearance.quiet, appearance.reducedMotion, appearance.largeText, preferences.dnd, desktopOptions.wallpaper, focusLocked, sound]);
+  useEffect(() => {
+    if (!lowStim || !study.preview) return;
+    bridgeQueue.current = holdBridge(bridgeQueue.current, study.preview, true).queue;
+  }, [lowStim, study.preview]);
+  const background = lowStim ? 'paper' : (desktopOptions.wallpaper === 'custom' && !wallpaper.url ? 'lake' : desktopOptions.wallpaper);
   return <>
-  <div ref={desktopRoot} data-session-mood={mode} data-wallpaper={background} data-wallpaper-fit={desktopOptions.wallpaperPosition}
+  <div ref={desktopRoot} data-session-mood={mode} data-wallpaper={background} data-low-stim={lowStim ? 'true' : 'false'} data-wallpaper-fit={desktopOptions.wallpaperPosition}
     data-accent={desktopOptions.accent} inert={power !== 'awake'}
     style={{ '--desktop-dim': (100 - preferences.brightness) / 100,
       '--wallpaper-image': wallpaper.url ? `url("${wallpaper.url}")` : undefined }}
@@ -1241,18 +1314,22 @@ export default function App({ mood }) {
         <Suspense fallback={<div className="app-page soft" role="status">Opening {open.name}…</div>}>{appContent()}</Suspense>
       </section>}
       {assistantOpen && <Quill draft={currentDraft} state={state} close={() => setAssistantOpen(false)} onRequest={ask} request={assistantMessage} proposal={proposal} apply={applyProposal} t={t}/>}
-      {app !== 'connect' && study.available && (study.preview || study.message) && <aside className="sv-study-floating" aria-label="Study Bridge update">
+      {app !== 'connect' && study.available && !lowStim && (study.preview || study.message || bridgeQueue.current.length > 0) && <aside className="sv-study-floating" aria-label="Study Bridge update">
         <StudyBridgeControls bridge={study} local compact/>
         {study.message && <button className="sv-connect-secondary sv-study-dismiss" type="button" data-gesture
           onClick={study.dismissMessage}>Dismiss Study Bridge message</button>}
       </aside>}
     </main>
-    <StuckHelp app={app} focus={state.focus} tasks={state.tasks} focusLocked={focusLocked}
+    <CalmKit open={Boolean(calmView)} view={calmView} lowStim={Boolean(lowStim)} reduced={appearance.reducedMotion || Boolean(lowStim)}
+      focusLocked={focusLocked} volume={state.settings.volume} onClose={() => setCalmView(null)}
+      onLeave={() => dispatchEvent(new Event('stillvoice:calm-leave'))} onOpen={setCalmView}/>
+    <button type="button" className="too-much-switch" data-gesture data-too-much onClick={() => dispatchEvent(new Event('stillvoice:too-much'))}>Too much</button>
+    <StuckHelp app={app} focus={state.focus} tasks={state.tasks} focusLocked={focusLocked} paused={Boolean(lowStim)}
       affectOpen={app === 'affect'} checkInOpen={privateCheckIn.open} roomQuiet={Boolean(appearance.quiet || preferences.dnd)}
       onAction={handleStuck}/>
     <CompanionDock language={preferences.language} app={app} focus={state.focus} tasks={state.tasks}
       focusLocked={focusLocked} affectOpen={app === 'affect'} checkInOpen={privateCheckIn.open}
-      roomQuiet={Boolean(appearance.quiet || preferences.dnd)} onOpenSettings={() => openApp('settings')}/>
+      roomQuiet={Boolean(appearance.quiet || preferences.dnd || lowStim)} onOpenSettings={() => openApp('settings')}/>
     {popup && <button className="close-layer" aria-label="Close menu" onClick={() => setPopup(null)}/>}
     {popup === 'start' && <StartMenu openApp={openApp} state={state} onDraft={openDraft} runPower={runPower} t={t}/>}
     {popup === 'notices' && <Notifications notices={notices} quiet={preferences.dnd} openApp={openApp} t={t} formatDate={formatDate}

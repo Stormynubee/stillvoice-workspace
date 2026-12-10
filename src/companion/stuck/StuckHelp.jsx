@@ -133,7 +133,7 @@ function optionsFor(signal, app, tasks, blinkReady) {
 
 export default function StuckHelp({
   app = 'study', focus = null, tasks = [], focusLocked = false, affectOpen = false, checkInOpen = false,
-  kiosk = false, roomQuiet = false, terminalBusy = false, onAction,
+  kiosk = false, roomQuiet = false, terminalBusy = false, paused = false, onAction,
 }) {
   const [settings, setSettings] = useState(readStuck);
   const [events, setEvents] = useState([]);
@@ -151,7 +151,7 @@ export default function StuckHelp({
   const [liveKiosk, setLiveKiosk] = useState(kiosk);
   const [commandBusy, setCommandBusy] = useState(terminalBusy);
   const hardBlock = app === 'attendance' || app === 'reset' || affectOpen || checkInOpen || liveKiosk || roomQuiet || commandBusy;
-  const unpromptedBlock = hardBlock || focusLocked;
+  const unpromptedBlock = hardBlock || focusLocked || paused;
 
   useEffect(() => {
     const sync = () => setSettings(readStuck());
@@ -329,6 +329,7 @@ export default function StuckHelp({
       <div className="actions">
         {actions.map(([id, label]) => <button type="button" className="button" key={id} onClick={() => void run(id)}>{label}</button>)}
         <button type="button" className="button" onClick={() => void run('pause')}>Take a 2-minute pause</button>
+        <button type="button" className="button" onClick={() => dispatchEvent(new Event('stillvoice:too-much'))}>Too much</button>
         <button type="button" className="button" onClick={() => void run('ask')}>Ask my companion</button>
         <button type="button" className="button" onClick={() => void run('not-now')}>Not now</button>
         <button type="button" className="button" onClick={() => void run('stop-today')}>Stop noticing this today</button>
