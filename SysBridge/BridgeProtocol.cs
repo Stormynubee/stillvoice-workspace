@@ -46,7 +46,8 @@ internal sealed class JsonLines(Stream input, int max = 65_536)
     }
 }
 
-internal record Request(string Id, string Command, string? Target = null, string? Dock = null);
+internal record Request(string Id, string Command, string? Target = null, string? Dock = null,
+    int Protocol = 1, string? Op = null, int? Number = null, string? Text = null);
 
 internal static class BridgeProtocol
 {
@@ -65,8 +66,14 @@ internal static class BridgeProtocol
             var id = Value(root, "id", 64);
             var command = Value(root, "command", 32);
             if (!root.Remove("v", out var version) || version.ValueKind != JsonValueKind.Number ||
-                !version.TryGetInt32(out var number) || number != 1)
+                !version.TryGetInt32(out var number) || number is not 1 and not 2)
                 throw new InvalidDataException("Unsupported IPC version.");
+            if (number == 2)
+            {
+                if (!root.Remove("args", out var modern) || root.Count != 0)
+                    throw new InvalidDataException("Unexpected request fields.");
+                return CompanionControl.Parse(id, command, Fields(modern));
+            }
 
             if (NoArguments.Contains(command) && root.Count == 0) return new(id, command);
             if (root.Count != 1 || !root.TryGetValue("args", out var arguments))
@@ -104,7 +111,7 @@ internal static class BridgeProtocol
         return value;
     }
 
-    internal static object Reply(Request request, object? data = null) => new { v = 1, id = request.Id, ok = true, data };
-    internal static object Error(string error, string? id = null) => new { v = 1, id, ok = false, error };
+    internal static object Reply(Request request, object? data = null) => new { v = request.Protocol, id = request.Id, ok = true, data };
+    internal static object Error(string error, string? id = null, int protocol = 1) => new { v = protocol, id, ok = false, error };
     internal static object Event(string kind, object? data = null) => new { v = 1, @event = kind, data };
 }

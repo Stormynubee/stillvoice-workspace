@@ -424,6 +424,25 @@ try {
   assert.equal(await quietToo.locator('.calm-pacer').count(), 0);
   await quietMotion.context().close();
   console.log('PASS reduced-motion text pacer');
+
+  const pcPage = await workspace(1280, 800);
+  await finishBoot(pcPage);
+  await button(pcPage.locator('.companion-card'), 'Not now').click();
+  await button(pcPage, 'Help with my PC').click();
+  const pc = pcPage.getByRole('dialog', { name: 'Help with my PC' });
+  await button(pc, 'Volume down').click();
+  await pc.getByText('Turn the volume down.').waitFor();
+  await pc.locator('.pc-preview').screenshot({ path: shots + '/pc-preview.png' });
+  await button(pc, 'No').click();
+  await button(pc, 'Lock the PC').click();
+  await pc.getByText(/Lock the PC in/).waitFor();
+  await pc.locator('.pc-preview').screenshot({ path: shots + '/pc-countdown.png' });
+  await button(pc, 'Cancel').click();
+  await button(pc, 'Hands off').click();
+  await pc.getByText('Hands off. PC actions are paused.').waitFor();
+  await pc.screenshot({ path: shots + '/pc-hands-off.png' });
+  await pcPage.context().close();
+  console.log('PASS PC preview, countdown, and hands off');
 } finally {
   await browser.close();
 }

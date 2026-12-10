@@ -86,7 +86,8 @@
   .stuck-glow { animation: none; }
 }
 .desktop.reduce-motion .stuck-glow { animation: none; }
-.too-much-switch { position: fixed; left: 24px; bottom: 88px; z-index: 15; }
+.pc-help-switch { position: fixed; left: 140px; bottom: 88px; z-index: 15; }
+.pc-panel { position: fixed; right: 24px; bottom: 108px; z-index: 18; width: min(380px, calc(100vw - 32px)); padding: 16px; border-radius: 16px; background: #FBF8F3; color: #243028; }
 .calm-kit { position: fixed; left: 24px; bottom: 140px; z-index: 18; width: min(420px, calc(100vw - 32px)); max-height: min(70vh, 560px); overflow: auto; padding: 16px; border-radius: 16px; background: #FBF8F3; color: #243028; box-shadow: 0 8px 24px rgba(36, 48, 40, .16); }
 .calm-kit .setting-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin: 10px 0; }
 .calm-pacer { width: 96px; height: 96px; border-radius: 50%; background: #54755F; opacity: .8; }

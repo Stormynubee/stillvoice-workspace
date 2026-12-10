@@ -41,6 +41,7 @@ import { useStudyBridge } from './connect/useStudyBridge.jsx';
 import CompanionDock, { CompanionSettings } from './companion/Companion.jsx';
 import StuckHelp from './companion/stuck/StuckHelp.jsx';
 import CalmKit, { CalmSettings } from './companion/calm/CalmKit.jsx';
+import PcPanel from './companion/pc/PcPanel.jsx';
 import { enterLowStim, exitLowStim, holdBridge } from './companion/calm/session.mjs';
 import { companionCall } from './companion/client.js';
 import { emitStuck } from './companion/stuck/events.mjs';
@@ -150,6 +151,7 @@ export default function App({ mood }) {
   const [focusLocked, setFocusLocked] = useState(false);
   const [lowStim, setLowStim] = useState(null);
   const [calmView, setCalmView] = useState(null);
+  const [pcOpen, setPcOpen] = useState(false);
   const bridgeQueue = useRef([]);
   const [webEntry, setWebEntry] = useState('');
   const [lastDirection, setLastDirection] = useState('');
@@ -452,6 +454,11 @@ export default function App({ mood }) {
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'q') {
         event.preventDefault();
         dispatchEvent(new Event('stillvoice:too-much'));
+        return;
+      }
+      if (event.ctrlKey && event.altKey && event.shiftKey && event.key.toLowerCase() === 'h') {
+        event.preventDefault();
+        dispatchEvent(new Event('stillvoice:hands-off'));
         return;
       }
       if (event.key === 'Escape' && media.air && !focusLocked) {
@@ -808,6 +815,9 @@ export default function App({ mood }) {
       case 'calm-stop':
         dispatchEvent(new Event('stillvoice:calm-stop'));
         return 'Stopping.';
+      case 'pc':
+        setPcOpen(true);
+        return 'PC help is open. Nothing runs until you confirm.';
       case 'stuck':
         dispatchEvent(new Event('stillvoice:stuck-self'));
         return 'A hand is here if you want it.';
@@ -1270,11 +1280,14 @@ export default function App({ mood }) {
       }
       setCalmView(null);
     }
+    function openPc() { setPcOpen(true); }
     addEventListener('stillvoice:too-much', begin);
+    addEventListener('stillvoice:pc-open', openPc);
     addEventListener('stillvoice:calm-open', openCalm);
     addEventListener('stillvoice:calm-leave', leave);
     return () => {
       removeEventListener('stillvoice:too-much', begin);
+      removeEventListener('stillvoice:pc-open', openPc);
       removeEventListener('stillvoice:calm-open', openCalm);
       removeEventListener('stillvoice:calm-leave', leave);
     };
@@ -1324,6 +1337,8 @@ export default function App({ mood }) {
       focusLocked={focusLocked} volume={state.settings.volume} onClose={() => setCalmView(null)}
       onLeave={() => dispatchEvent(new Event('stillvoice:calm-leave'))} onOpen={setCalmView}/>
     <button type="button" className="too-much-switch" data-gesture data-too-much onClick={() => dispatchEvent(new Event('stillvoice:too-much'))}>Too much</button>
+    <button type="button" className="pc-help-switch" data-gesture onClick={() => setPcOpen(true)}>Help with my PC</button>
+    {pcOpen && <PcPanel onClose={() => setPcOpen(false)}/>}
     <StuckHelp app={app} focus={state.focus} tasks={state.tasks} focusLocked={focusLocked} paused={Boolean(lowStim)}
       affectOpen={app === 'affect'} checkInOpen={privateCheckIn.open} roomQuiet={Boolean(appearance.quiet || preferences.dnd)}
       onAction={handleStuck}/>

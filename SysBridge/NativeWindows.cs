@@ -62,6 +62,19 @@ internal sealed class NativeWindows(int ownerPid, Action changed)
         return Win32.SetForegroundWindow(current.Hwnd) ? null : "foreground-denied";
     }
 
+    internal string? Operate(string id, string op)
+    {
+        var tracked = byHandle.Values.FirstOrDefault(item => item.Id == id);
+        if (tracked == null) return "stale-hwnd";
+        if (op == "close")
+        {
+            return Win32.PostMessage(tracked.Window.Hwnd, 0x0010, 0, 0) ? null : "window-unavailable";
+        }
+        var command = op switch { "minimize" => 6, "maximize" => 3, "restore" => 9, _ => -1 };
+        if (command < 0) return "invalid-request";
+        return Win32.ShowWindowAsync(tracked.Window.Hwnd, command) ? null : "window-unavailable";
+    }
+
     private void Notify(nint hook, uint kind, nint hwnd, int obj, int child, uint thread, uint time)
     {
         if (hwnd == 0 || obj != 0 || child != 0) return;

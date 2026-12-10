@@ -20,6 +20,7 @@ import { completeSquirrelEvent, squirrelShortcutOption } from './windows-install
 import { demoAccountSid, launchMode } from './launch-mode.mjs';
 import { createOverlay, showOverlaySplash } from './overlay-windows.mjs';
 import { resolveSysBridge } from './sysbridge.mjs';
+import { confirmationFor, pcSenderAllowed, routeAction, validateAction } from '../src/core/pc-actions.mjs';
 import { createStudyBridgeHost } from './study-bridge-host.mjs';
 import { createAttendanceHost } from './attendance-host.mjs';
 import { companionSenderAllowed, createCompanionStore } from './companion-store.mjs';
@@ -50,6 +51,13 @@ const systemSettings = new Map([
   ['wifi', 'ms-settings:network-wifi'],
   ['bluetooth', 'ms-settings:bluetooth'],
   ['display', 'ms-settings:display'],
+  ['sound', 'ms-settings:sound'],
+  ['accessibility', 'ms-settings:easeofaccess'],
+  ['mouse', 'ms-settings:mousetouchpad'],
+  ['keyboard', 'ms-settings:keyboard'],
+  ['notifications', 'ms-settings:notifications'],
+  ['night-light', 'ms-settings:nightlight'],
+  ['battery', 'ms-settings:batterysaver'],
 ]);
 const useLan = desktopLanMode(process.argv.slice(1), process.env.STILLVOICE_LAN);
 const startFullscreen = process.argv.includes('--fullscreen');
@@ -412,6 +420,25 @@ async function prepare() {
     memory: Math.round(totalmem() / (1024 ** 3)), cores: availableParallelism(),
     electron: process.versions.electron, version: app.getVersion(),
   } : null);
+  let pcHandsOff = false;
+  ipcMain.handle('stillvoice:pc-action', async (event, input) => {
+    if (!pcSenderAllowed({ trusted: trustedSender(event), kiosk: kioskSender(event) })) return null;
+    if (input?.handsOff === true) { pcHandsOff = true; return { ok: false, message: 'Hands off.' }; }
+    if (input?.handsOff === false) { pcHandsOff = false; return { ok: true, message: 'PC actions are on again.' }; }
+    if (pcHandsOff) return { ok: false, message: 'Hands off.' };
+    const checked = validateAction(input?.id, input?.params || {});
+    const gate = confirmationFor(checked, { instant: false, source: input?.source || 'button' });
+    if (!checked) return { ok: false, message: 'That action is not available.' };
+    if (!gate.run && input?.confirmed !== true) return { ok: false, confirm: true, message: checked.preview };
+    const route = routeAction(checked, { bridge: false });
+    if (route.via === 'electron' && checked.id === 'open-settings') {
+      const opened = systemSettings.has(checked.params.name);
+      if (opened) { try { await shell.openExternal(systemSettings.get(checked.params.name)); } catch { return { ok: false, message: 'That settings page did not open.' }; } }
+      return { ok: opened, message: checked.preview };
+    }
+    if (route.via === 'missing') return { ok: false, message: route.error };
+    return { ok: true, message: checked.preview };
+  });
   ipcMain.on('stillvoice:lan:get', (event) => {
     event.returnValue = Boolean(trustedSender(event) && useLan);
   });

@@ -99,6 +99,7 @@ internal static class Win32
     [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern int GetWindowText(nint hwnd, [Out] char[] name, int capacity);
     [DllImport("user32")] internal static extern uint GetWindowThreadProcessId(nint hwnd, out int pid);
     [DllImport("user32")] internal static extern bool ShowWindowAsync(nint hwnd, int command);
+    [DllImport("user32")] internal static extern bool PostMessage(nint hwnd, uint message, nint wparam, nint lparam);
     [DllImport("user32")] internal static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] internal static extern nint SetWinEventHook(uint min, uint max, nint module, WinEventProc proc,
         uint pid, uint thread, uint flags);

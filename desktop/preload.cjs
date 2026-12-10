@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld(
     web: (kind, value) => ipcRenderer.invoke('stillvoice:web', kind, value),
     onWebStatus: callback => subscribe('stillvoice:web-status', callback),
     pc: () => ipcRenderer.invoke('stillvoice:pc'),
+    pcAction: (input) => ipcRenderer.invoke('stillvoice:pc-action', input),
     systemSettings: (kind) => ipcRenderer.invoke('stillvoice:system-settings', kind),
     setFullscreen: (enabled) => ipcRenderer.invoke('stillvoice:fullscreen:set', enabled === true),
     lanEnabled: () => ipcRenderer.sendSync('stillvoice:lan:get') === true,

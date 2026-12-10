@@ -124,6 +124,7 @@ function optionsFor(signal, app, tasks, blinkReady) {
   const items = [];
   if (write) items.push(['starter', 'Give me a starter sentence'], ['smaller', 'Make this smaller'], ['read', 'Read my last paragraph aloud'], ['groups', 'Switch to Large groups keyboard']);
   if (friction) items.push(['dwell', 'Make dwell slower'], ['recenter', 'Recenter pointer'], ['scan', 'Switch to Switch scan']);
+  if (friction || bounce) items.push(['snap-two', 'Snap my two apps side by side'], ['close-extras', 'Close the extras?']);
   if (friction && blinkReady) items.push(['blink', 'Turn on blink confirm']);
   if (bounce) items.push(['pick', 'Pick just one thing'], ['focus10', 'Start a 10-minute focus']);
   if (reading) items.push(['aloud', 'Read this page aloud'], ['question', 'Save this as a question for later']);
@@ -292,6 +293,11 @@ export default function StuckHelp({
       setNotice('This notice is off until midnight.');
       setOpen(false);
       setOffer(null);
+      return;
+    }
+    if (id === 'snap-two' || id === 'close-extras') {
+      dispatchEvent(new Event('stillvoice:pc-open'));
+      setNotice(id === 'close-extras' ? 'Closing a window always asks first.' : 'Snapping asks before it moves anything.');
       return;
     }
     if (id === 'pause') {

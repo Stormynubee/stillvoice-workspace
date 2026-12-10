@@ -200,3 +200,26 @@ These are the patterns the desktop already cites. The companion only joins contr
 - Breathing helps some people some of the time. Balban’s trial was remote and about mood after five minutes a day. Zaccaro’s review says the slow-breathing evidence is uneven. None of this is treatment, and the app does not say it treats anxiety, ADHD, or autism.
 - Kox and colleagues studied trained adults during an endotoxin infusion, with cold exposure included. That is not evidence for a student doing three rounds of fast breathing at a desk.
 - Sensory over-responsivity papers describe groups. They do not tell this app when one student has had enough. Only the student’s own “Too much” does that.
+- Windows Voice Access shows that spoken window commands are a known accessibility pattern. It does not measure this companion.
+- The OWASP pages describe failure modes. They do not certify this registry.
+- IsPassword and UIPI are the reasons typing is refused. This PC was not used to try a real password box, because the .NET build is not here.
+
+## Phase 5 sources, opened in this session
+
+### Hands-free control
+
+- Opened: Microsoft, “Use voice access to control your PC & author text with your voice.” https://support.microsoft.com/en-us/accessibility/windows/voice-access/use-voice-access-to-control-your-pc-author-text-with-your-voice
+- Opened: “Use voice to work with windows and apps.” https://support.microsoft.com/en-us/accessibility/windows/voice-access/use-voice-to-work-with-windows-and-apps The page lists open, switch, snap, minimise, and close as spoken commands, and number overlays when several windows match.
+- Use here: exact local phrases do the same small set. “Show my windows” numbers the list so “choose number N” can pick one. Close still asks.
+
+### The model does not get to act alone
+
+- Opened: OWASP, “LLM01:2025 Prompt Injection.” https://owasp.github.io/www-project-top-10-for-large-language-model-applications/2_0_vulns/LLM01_PromptInjection
+- Opened: OWASP, “LLM06:2025 Excessive Agency.” https://owasp.github.io/www-project-top-10-for-large-language-model-applications/2_0_vulns/LLM06_ExcessiveAgency The page says a model should not have extra tools, extra permission, or the freedom to take a high-impact action without a person approving it.
+- Use here: the model may return one `{ action, params }` object. Extra keys, unknown ids, and a second action are rejected. Tier 2 and 3 always wait for Do. An AI proposal never runs instantly. Banned tools are not in the registry.
+
+### Passwords and higher windows
+
+- Opened: Microsoft, “Automation Element Property Identifiers.” https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-automation-element-propids `UIA_IsPasswordPropertyId` (30019) is true when the focused control holds a password, and clients should not echo that input.
+- Opened: “Security Considerations for Assistive Technologies.” https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-securityoverview A normal app cannot drive an elevated window. User Interface Privilege Isolation keeps that wall.
+- Use here: typed text is shown first, capped at 2000 characters, and refused when the focused control is a password or the window is elevated.

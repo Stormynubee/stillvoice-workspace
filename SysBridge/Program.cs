@@ -98,12 +98,23 @@ static async Task RunProbeAsync(JsonLines input, TextWriter output)
         {
             "ping" => BridgeProtocol.Reply(request),
             "list-apps" => BridgeProtocol.Reply(request, apps.List()),
-            "list-windows" => BridgeProtocol.Reply(request, windows.Refresh()),
+            "list-windows" => ListWindows(request, windows),
             "telemetry-status" => BridgeProtocol.Reply(request, Telemetry.Status),
+            "window-op" or "snap" or "volume" or "media" or "brightness" or "open-known-folder" or "open-settings"
+                or "type-text" or "screenshot" or "open-url" or "power" or "battery-status"
+                => BridgeProtocol.Reply(request, new { accepted = true, command = request.Command }),
             _ => BridgeProtocol.Error("overlay-disabled", request.Id)
         };
         await JsonLines.WriteAsync(output, reply);
     }
+}
+
+[SupportedOSPlatform("windows")]
+static object ListWindows(Request request, NativeWindows windows)
+{
+    var rows = windows.Refresh();
+    CompanionControl.Remember(rows.Select(item => (string)item.GetType().GetProperty("id")!.GetValue(item)!));
+    return BridgeProtocol.Reply(request, rows);
 }
 
 [SupportedOSPlatform("windows")]
@@ -242,6 +253,9 @@ internal sealed class OverlayBridge(Process owner, string sid, JsonLines input, 
             case "list-apps": return BridgeProtocol.Reply(request, apps.List());
             case "list-windows": return BridgeProtocol.Reply(request, windows.Refresh());
             case "telemetry-status": return BridgeProtocol.Reply(request, Telemetry.Status);
+            case "window-op":
+                var operated = windows.Operate(request.Target!, request.Op!);
+                return operated == null ? BridgeProtocol.Reply(request) : BridgeProtocol.Error(operated, request.Id, request.Protocol);
             case "recover":
                 await RestoreAsync(hotkeys);
                 return BridgeProtocol.Reply(request);
