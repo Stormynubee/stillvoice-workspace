@@ -266,6 +266,12 @@ export default function App({ mood }) {
     else if (media.trackingSignal) emitStuck('slow', appRef.current || 'workspace', 'end');
   }, [media.trackingSignal]);
   useEffect(() => {
+    return globalThis.stillvoiceDesktop?.onScreenLock?.(() => {
+      dispatchEvent(new Event('stillvoice:hands-off'));
+      dispatchEvent(new Event('stillvoice:calm-stop'));
+    });
+  }, []);
+  useEffect(() => {
     if (power !== 'restart' && power !== 'refresh') return;
     const reduce = appearance.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const transition = setTimeout(() => location.reload(), reduce ? 170 : 660);

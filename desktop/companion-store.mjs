@@ -46,7 +46,13 @@ export async function createCompanionStore({
 }) {
   const file = join(directory, 'companion.json');
   let value = emptyCompanion();
-  try { value = normalize(JSON.parse(await readFile(file, 'utf8'))); } catch { value = emptyCompanion(); }
+  try {
+    const raw = await readFile(file, 'utf8');
+    value = normalize(JSON.parse(raw));
+  } catch (error) {
+    if (error?.code !== 'ENOENT') await rename(file, file + '.damaged').catch(() => {});
+    value = emptyCompanion();
+  }
   let queue = Promise.resolve();
   const secure = () => secureStorage(safeStorage, platform);
 

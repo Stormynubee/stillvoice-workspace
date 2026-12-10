@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildBackup, readBackup } from '../src/core/backup.mjs';
@@ -149,6 +149,20 @@ test('secure storage off keeps memories off and never writes plaintext', async (
     const moment = await store.handle('moment', { source: 'task-done', eventId: 'task-off' });
     assert.equal(moment.growth.some(item => item.id === 'pebble'), true);
     assert.equal((await readFile(file, 'utf8')).includes(phrase), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a damaged companion file is kept aside and the app still starts', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'stillvoice-companion-'));
+  const file = join(directory, 'companion.json');
+  try {
+    await writeFile(file, '{');
+    const store = await createCompanionStore({ directory, safeStorage: safeStorage(), platform: 'win32' });
+    const status = await store.handle('status');
+    assert.equal(status.ok, true);
+    assert.equal(await readFile(file + '.damaged', 'utf8'), '{');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

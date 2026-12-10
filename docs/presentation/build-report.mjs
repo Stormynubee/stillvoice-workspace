@@ -96,6 +96,9 @@ const html = `<!doctype html>
   <p>Still Voice, at stillvoice.life, is a quiet space for people who are overwhelmed, exhausted, or in pain. It is inspired by the Ode app and the Poetry Pharmacy idea: match a person with work that a human already made. The library is human. Poems such as those of W. B. Yeats, Rabindranath Tagore, and W. H. Davies are read by people. Paintings for slow looking, including works in the lineage of Hiroshige and Monet, are paintings. Music and stories are human.</p>
   <p>Software may listen, transcribe, estimate a cue, and match. It does not write the poem, paint the picture, or compose the music. That boundary is the point. Human creative work is not replaced by a generated substitute.</p>
   <div class="warn"><strong>Clinical boundary.</strong> Still Voice is not therapy and it is not art therapy. It does not replace a doctor, a dermatologist, or mental-health care. In this report it is an assistive study tool and a calm, arts-informed companion that can sit beside professional care.</div>
+  <h3>On the study desktop</h3>
+  <p>The desktop companion is optional. The student picks a creature or a younger self, can say “I’m stuck,” and can press “Too much” to make the screen quieter. Calm breathing is a timer and a caption. Fast breathing stays on the PC, with two confirmations, and is not on the phone. PC help shows a sentence before it changes a window or the volume. Lock can be cancelled. Hands off stops those actions.</p>
+  <p>A paired phone can show the companion and the calm breaths. An approved private chat can ask for the same short cards. Neither the phone nor the chat can control Windows. The model, if the student turns it on, does not receive memories or drafts.</p>
 </section>
 
 <section class="section">

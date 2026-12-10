@@ -32,6 +32,8 @@ Run `StillVoice-Workspace-Setup.exe` on Windows x64. A three-second boot animati
 
 StillVoice Companion is a study presence on this desktop. It can be a lakeshore creature or a younger self the student draws from choices. It is not therapy, not a crisis service, and it is not monitored. With the brain off, it uses short lines written by people. If the student adds their own provider key, replies are marked **AI reply** and questions from the bank are marked **Written by a person**. The model does not see drafts, journal, check-in words, attendance, or face data. A message that sounds like immediate danger is not sent to a model. The card points to a trusted adult, Tele-MANAS (14416 or 1-800 891 4416), and emergency 112.
 
+The same companion can appear at `/phone/companion` after the usual phone pairing, and in an approved one-to-one Discord or Telegram chat (`pet`, `breathe`, `toomuch`, `quiet`, `stuck`). Those chats do not control Windows. A plain guide is in `docs/companion.md`.
+
 ## Private check-in
 
 On the Windows x64 framed app, with LAN off and the showcase overlay not requested, Focus and Write include **Check in now**. This is a private self-report. It does not use the camera or microphone, does not infer a feeling, and is not saved. Skip it and nothing is recorded.

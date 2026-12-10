@@ -119,6 +119,30 @@ const slides = [
     ],
     note: 'Reply to the bot’s own preview with !confirm, !cancel, or !edit followed by the full corrected line. A voice note always waits for that reply.',
   },
+  {
+    kind: 'text',
+    kicker: 'Companion',
+    title: 'A quiet presence, not a clinic.',
+    points: [
+      ['Beside study', 'The student can keep a lakeshore creature or a drawn younger self. It can be turned off. Nothing sulks if they leave.'],
+      ['Too much', 'One action makes the desktop quieter. The student chooses it. The app does not decide they are overwhelmed.'],
+      ['Breathing', 'Calm patterns stay on the PC and the phone. Fast energise breathing stays on the PC, sitting down, behind a safety card.'],
+      ['PC help', 'Window and volume changes show a preview first. Lock waits ten seconds and can be cancelled. Hands off stops every PC action.'],
+    ],
+  },
+  {
+    kind: 'lines',
+    kicker: 'Companion in chat',
+    title: 'Private chat only. No PC control from the phone.',
+    lines: [
+      'pet',
+      'breathe sigh',
+      'toomuch',
+      'quiet',
+      'stuck',
+    ],
+    note: 'These stay in an approved one-to-one chat. They do not open Windows, Terminal, or a PC action. Energise breathing is not offered here.',
+  },
 ];
 
 const html = `<!doctype html>

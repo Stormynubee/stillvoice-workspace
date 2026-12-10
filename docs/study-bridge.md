@@ -95,3 +95,15 @@ In one automated Windows/Chrome rehearsal (nine fresh runs, three per condition)
 The script observed no corrections, unintended writes, or network failures on the local connection. It used browser automation and a loopback phone-sized browser, not a physical phone or human participants. Timings include relay polling and fill entire fields at once; they do not measure students’ typing, speaking, or reading speed. The third condition used a fixture, not a live model, so its time says nothing about Command Code’s latency. The counts show what the workflow can eliminate after pairing; the student trial is still needed to evaluate usability.
 
 Record device acceptance separately: Discord DMs over mobile data; approved Telegram text; Telegram voice → transcript preview; duplicate/restart; expired or revoked approval; active timer unchanged; USB with PC Wi‑Fi off; USB with internet unavailable; local PC fallback with internet unavailable. Simulated transport tests do not certify a particular handset, driver, or live bot connection.
+
+## Companion commands
+
+In an approved one-to-one chat only, before the study parser:
+
+- `pet` and `pet <message>`
+- `breathe sigh`, `breathe box`, `breathe lake`, `breathe exhale` (`breathe wim` stays on the PC)
+- `toomuch`, `quiet`, `stuck`
+- `nudges on` and `nudges off`
+
+Discord uses `!`. Telegram uses `/`. A group chat is refused. Voice notes do not run these. They do not control Windows, Terminal, or PC actions. At most 20 companion commands an hour.
+
